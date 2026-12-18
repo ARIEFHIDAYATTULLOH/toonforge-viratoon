@@ -1,0 +1,450 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
+import { generatePixarAssetsForScene } from './pixarAiService.js';
+
+// Register crisp bold fonts on Linux Cloud (Ubuntu GitHub Actions) so 3D titles & overlays look razor-sharp!
+const LINUX_FONT_CANDIDATES = [
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+  '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+  '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf'
+];
+for (const fp of LINUX_FONT_CANDIDATES) {
+  if (fs.existsSync(fp)) {
+    try {
+      GlobalFonts.registerFromPath(fp, 'Fredoka');
+      GlobalFonts.registerFromPath(fp, 'Plus Jakarta Sans');
+      break;
+    } catch {}
+  }
+}
+import { generateProceduralMusicAndSfxWav } from './audioSynth.js';
+import { generateFullVoiceoverTrack, mixVoiceAndMusic } from './ttsService.js';
+
+const OUTPUTS_DIR = path.resolve(process.cwd(), 'outputs');
+
+function runFfmpeg(args, timeoutMs = 180000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('ffmpeg', args, { windowsHide: true });
+    let stderr = '';
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error('FFmpeg timed out'));
+    }, timeoutMs);
+    child.stderr.on('data', (d) => {
+      stderr += d.toString();
+    });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(`FFmpeg exited ${code}: ${stderr.slice(-400)}`));
+    });
+  });
+}
+
+async function loadSharedEngine() {
+  const enginePath = path.resolve(process.cwd(), 'server', 'dist-engine.mjs');
+  const url = `file:///${enginePath.replace(/\\/g, '/')}?v=${fs.statSync(enginePath).mtimeMs}`;
+  return import(url);
+}
+
+function resolveLocalAssetPath(urlOrPath) {
+  if (!urlOrPath) return null;
+  if (urlOrPath.startsWith('/outputs/')) {
+    const p = path.resolve(process.cwd(), urlOrPath.slice(1));
+    return fs.existsSync(p) ? p : null;
+  }
+  return fs.existsSync(urlOrPath) ? urlOrPath : null;
+}
+
+export async function renderPixarCinemaMaster({
+  project,
+  width = 1280,
+  height = 720,
+  fps = 24,
+  durationSeconds,
+  enableAiVideo = true,
+  hfToken = '',
+  geminiApiKey = '',
+  onProgress
+}) {
+  const engine = await loadSharedEngine();
+  const renderId = `pixar_${Date.now()}`;
+  const renderDir = path.join(OUTPUTS_DIR, renderId);
+  const segDir = path.join(renderDir, 'segments');
+  fs.mkdirSync(segDir, { recursive: true });
+
+  const scenes = project.scenes || [];
+  const fullDur = scenes.reduce((acc, s) => acc + s.duration, 0);
+  const totalDuration = durationSeconds ? Math.min(durationSeconds, fullDur) : fullDur;
+
+  // Slice active scenes for durationSeconds (Full 5:00 = 300s, or 20s test)
+  let cursor = 0;
+  const activeScenes = [];
+  for (const s of scenes) {
+    if (cursor >= totalDuration) break;
+    const dur = Math.min(s.duration, totalDuration - cursor);
+    activeScenes.push({ ...s, duration: dur, startTime: cursor });
+    cursor += dur;
+  }
+
+  // Load optional custom uploaded Top-Left Logo image
+  let logoImg = null;
+  if (project.brand?.logoDataUrl && project.brand.logoDataUrl.startsWith('data:image/')) {
+    try {
+      const b64 = project.brand.logoDataUrl.split(',')[1];
+      logoImg = await loadImage(Buffer.from(b64, 'base64'));
+      logoImg.complete = true;
+      logoImg.naturalWidth = logoImg.width;
+    } catch {
+      logoImg = null;
+    }
+  }
+
+  // 1. Generate or reuse REAL 3D Pixar CGI visuals across 6-provider free pool (NEVER breaks consistency with 2D!)
+  const resolvedAssets = [];
+  let aiVideoClipsCount = 0;
+  let aiImageClipsCount = 0;
+
+  for (let i = 0; i < activeScenes.length; i++) {
+    const sc = activeScenes[i];
+    onProgress?.({
+      stage: 'ai-visuals',
+      percent: 5 + Math.round((i / activeScenes.length) * 45),
+      message: `Generating real 3D Pixar CGI${enableAiVideo ? ' + fluid AI motion' : ''} (${i + 1}/${activeScenes.length}): ${sc.chapterTitle}`
+    });
+
+    let imgPath = resolveLocalAssetPath(sc.aiImageUrl);
+    let vidPath = resolveLocalAssetPath(sc.aiVideoUrl);
+
+    if (!imgPath || (enableAiVideo && !vidPath)) {
+      try {
+        const gen = await generatePixarAssetsForScene({
+          scene: sc,
+          project,
+          sceneIndex: i,
+          seed: project.musicSeed || 100,
+          enableAiVideo,
+          hfToken,
+          geminiApiKey
+        });
+        imgPath = gen.imagePath;
+        vidPath = gen.videoPath;
+      } catch (err) {
+        console.warn(`[PixarComposer] Scene ${i + 1} AI pool note: ${err.message}`);
+      }
+    }
+
+    if (vidPath) aiVideoClipsCount++;
+    if (imgPath) aiImageClipsCount++;
+    resolvedAssets.push({ imgPath, vidPath });
+  }
+
+  // CONSISTENCY GUARANTEE: If any scene hit free public quota, reuse an existing real 3D Pixar shot from THIS episode
+  // with fresh camera framing (NEVER drop abruptly into flat 2D vector drawings mid-video!).
+  const goodAssets = resolvedAssets.filter((a) => a.vidPath || a.imgPath);
+  if (goodAssets.length > 0) {
+    for (let i = 0; i < resolvedAssets.length; i++) {
+      if (!resolvedAssets[i].imgPath && !resolvedAssets[i].vidPath) {
+        const donor = goodAssets[i % goodAssets.length];
+        resolvedAssets[i] = { imgPath: donor.imgPath, vidPath: donor.vidPath, reused: true };
+      }
+    }
+  }
+
+  // 2. Render 1280x720 High-CTR Thumbnail using Real 3D Pixar Hero Image!
+  onProgress?.({ stage: 'thumbnail', percent: 52, message: 'Mastering 3D Pixar YouTube thumbnail & SEO pack...' });
+  const heroAsset = resolvedAssets[1] || resolvedAssets[0];
+  let heroImg = null;
+  if (heroAsset?.imgPath && fs.existsSync(heroAsset.imgPath)) {
+    try {
+      heroImg = await loadImage(heroAsset.imgPath);
+      heroImg.complete = true;
+      heroImg.naturalWidth = heroImg.width;
+    } catch {}
+  }
+  const thumbCanvas = createCanvas(1280, 720);
+  const thumbCtx = thumbCanvas.getContext('2d');
+  engine.renderYouTubeThumbnail(thumbCtx, project, 1280, 720, logoImg, heroImg);
+  const thumbPath = path.join(renderDir, 'thumbnail.png');
+  fs.writeFileSync(thumbPath, thumbCanvas.toBuffer('image/png'));
+
+  // Write English .SRT Subtitles & Full YouTube SEO Pack
+  const srtPath = path.join(renderDir, 'subtitles.srt');
+  fs.writeFileSync(srtPath, engine.generateSrtSubtitles(project), 'utf-8');
+  const seo = project.seo || engine.generateYouTubeSEO(project);
+  fs.writeFileSync(path.join(renderDir, 'youtube-metadata.json'), JSON.stringify(seo, null, 2), 'utf-8');
+  const txt = [
+    `TITLE:\n${seo.title}\n`,
+    `ALTERNATIVE TITLES:\n${(seo.altTitles || []).map((t) => `- ${t}`).join('\n')}\n`,
+    `DESCRIPTION:\n${seo.description}\n`,
+    `HASHTAGS:\n${(seo.hashtags || []).join(' ')}\n`,
+    `TAGS:\n${(seo.tags || []).join(', ')}\n`,
+    `PINNED COMMENT:\n${seo.pinnedComment}\n`
+  ].join('\n');
+  fs.writeFileSync(path.join(renderDir, 'youtube-metadata.txt'), txt, 'utf-8');
+
+  // 3. Compose Unique Kids Music + Funny Cartoon SFX + Expressive Kids Neural Voices
+  onProgress?.({ stage: 'music', percent: 56, message: 'Composing upbeat kids music & funny cartoon SFX...' });
+  const sceneCues = activeScenes.map((s) => ({ startSec: s.startTime, sfxCue: s.sfxCue || 'boing' }));
+  const musicWavPath = path.join(renderDir, 'music_sfx.wav');
+  generateProceduralMusicAndSfxWav({
+    outputPath: musicWavPath,
+    durationSeconds: totalDuration,
+    mood: project.musicMood || 'whimsical-marimba',
+    musicSeed: project.musicSeed || Date.now(),
+    sceneCues
+  });
+
+  onProgress?.({ stage: 'tts', percent: 62, message: 'Generating funny kids neural cartoon voices...' });
+  const { masterVoicePath, usedEngine } = await generateFullVoiceoverTrack({
+    scenes: activeScenes,
+    workDir: renderDir,
+    voicePreset: project.voicePreset || 'duet-dynamic',
+    onProgress: (p) => {
+      onProgress?.({
+        stage: 'tts',
+        percent: 62 + Math.round(p.percent * 0.14),
+        message: p.message
+      });
+    }
+  });
+
+  const mixedAudioPath = path.join(renderDir, 'audio_master.wav');
+  await mixVoiceAndMusic({
+    voiceWavPath: masterVoicePath,
+    musicWavPath,
+    outputWavPath: mixedAudioPath,
+    totalDurationSec: totalDuration
+  });
+
+  // 4. Composite Each Scene's Real 3D Pixar Video/Image + Crisp Transparent Overlay (Logo, Title, Subtitles, Outro!)
+  const segmentPaths = [];
+  const overlayCanvas = createCanvas(width, height);
+  const overlayCtx = overlayCanvas.getContext('2d');
+
+  for (let i = 0; i < activeScenes.length; i++) {
+    const sc = activeScenes[i];
+    const asset = resolvedAssets[i];
+    const segOut = path.join(segDir, `seg_${String(i).padStart(3, '0')}.mp4`);
+    const overlayPng = path.join(segDir, `ov_${String(i).padStart(3, '0')}.png`);
+
+    onProgress?.({
+      stage: 'compositing',
+      percent: 78 + Math.round((i / activeScenes.length) * 18),
+      message: `Compositing Pixar 3D cinema shot ${i + 1}/${activeScenes.length}: ${sc.chapterTitle}`
+    });
+
+    // Render crisp transparent PNG overlay (Top-Left Logo + Intro Title / Pop-up Word / Outro CTA!)
+    // Subtitles are skipped here because FFmpeg burns LIVE TIME-SYNCED .SRT subtitles across the entire 5-minute video!
+    const sampleTime = sc.startTime + Math.min(2.0, sc.duration * 0.45);
+    engine.renderTransparentOverlayAtTime(overlayCtx, project, sampleTime, width, height, logoImg, {
+      skipSubtitles: true
+    });
+    fs.writeFileSync(overlayPng, overlayCanvas.toBuffer('image/png'));
+
+    const durStr = sc.duration.toFixed(3);
+
+    if (asset?.vidPath && fs.existsSync(asset.vidPath)) {
+      // REAL FLUID WAN 2.2 / LTX-VIDEO 3D PIXAR CLIP!
+      // Create smooth seamless ping-pong boomerang loop to match exact scene duration cleanly + crisp overlay!
+      const pingPongPath = path.join(segDir, `pp_${String(i).padStart(3, '0')}.mp4`);
+      await runFfmpeg([
+        '-y',
+        '-i',
+        asset.vidPath,
+        '-filter_complex',
+        `[0:v]scale=${width}:${height}:flags=lanczos:force_original_aspect_ratio=increase,crop=${width}:${height},fps=${fps},setsar=1,split[fwd][rev];[rev]reverse[rv];[fwd][rv]concat=n=2:v=1:a=0[v]`,
+        '-map',
+        '[v]',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '19',
+        '-pix_fmt',
+        'yuv420p',
+        pingPongPath
+      ]);
+
+      await runFfmpeg([
+        '-y',
+        '-stream_loop',
+        '-1',
+        '-i',
+        pingPongPath,
+        '-i',
+        overlayPng,
+        '-filter_complex',
+        `[0:v][1:v]overlay=0:0:shortest=0,fade=t=in:st=0:d=0.35,fade=t=out:st=${Math.max(0, sc.duration - 0.35).toFixed(2)}:d=0.35[out]`,
+        '-map',
+        '[out]',
+        '-t',
+        durStr,
+        '-r',
+        String(fps),
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '20',
+        '-pix_fmt',
+        'yuv420p',
+        segOut
+      ]);
+    } else if (asset?.imgPath && fs.existsSync(asset.imgPath)) {
+      // REAL FLUX / SDXL 3D PIXAR CGI STILL with buttery smooth 2.5D Ken Burns zoom/pan!
+      const frames = Math.max(24, Math.ceil(sc.duration * fps));
+      const zoomExpr =
+        i % 2 === 0
+          ? `min(zoom+0.0007,1.16)`
+          : `if(lte(zoom,1.0),1.16,max(1.001,zoom-0.0007))`;
+      const xExpr = i % 3 === 0 ? 'iw/2-(iw/zoom/2)' : `iw/2-(iw/zoom/2)+sin(on/40)*30`;
+
+      await runFfmpeg([
+        '-y',
+        '-loop',
+        '1',
+        '-i',
+        asset.imgPath,
+        '-i',
+        overlayPng,
+        '-filter_complex',
+        `[0:v]scale=${width * 2}:${height * 2}:flags=lanczos:force_original_aspect_ratio=increase,crop=${width * 2}:${height * 2},zoompan=z='${zoomExpr}':x='${xExpr}':y='ih/2-(ih/zoom/2)':d=${frames}:s=${width}x${height}:fps=${fps},setsar=1[bg];[bg][1:v]overlay=0:0,fade=t=in:st=0:d=0.35,fade=t=out:st=${Math.max(0, sc.duration - 0.35).toFixed(2)}:d=0.35[out]`,
+        '-map',
+        '[out]',
+        '-t',
+        durStr,
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '20',
+        '-pix_fmt',
+        'yuv420p',
+        segOut
+      ]);
+    } else {
+      // Emergency offline Canvas fallback (only if completely disconnected from internet)
+      const fallbackPng = path.join(segDir, `fb_${String(i).padStart(3, '0')}.png`);
+      engine.renderFrameAtTime(overlayCtx, project, sampleTime, width, height, logoImg);
+      fs.writeFileSync(fallbackPng, overlayCanvas.toBuffer('image/png'));
+      await runFfmpeg([
+        '-y',
+        '-loop',
+        '1',
+        '-i',
+        fallbackPng,
+        '-t',
+        durStr,
+        '-r',
+        String(fps),
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '21',
+        '-pix_fmt',
+        'yuv420p',
+        segOut
+      ]);
+    }
+
+    segmentPaths.push(segOut);
+  }
+
+  // 5. Concat all Pixar 3D Segments + Burn Live Time-Synced Subtitles + Mastered Natural Audio into Final YouTube MP4!
+  onProgress?.({ stage: 'finalizing', percent: 95, message: 'Burning synced subtitles & mastering final 3D Pixar YouTube MP4...' });
+  const concatFile = path.join(segDir, 'concat.txt');
+  fs.writeFileSync(
+    concatFile,
+    segmentPaths.map((p) => `file '${path.basename(p)}'`).join('\n')
+  );
+
+  const outMp4 = path.join(renderDir, 'video.mp4');
+  const showSubs = project.brand?.showSubtitles !== false && fs.existsSync(srtPath);
+
+  if (showSubs) {
+    // Escape Windows path cleanly for FFmpeg libass subtitles filter (C\:/path/to/subtitles.srt)
+    const escapedSrt = srtPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+    const subStyle =
+      'FontName=Arial,FontSize=21,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H0012101A,BackColour=&HB4101628,BorderStyle=4,Outline=2,Shadow=0,MarginV=24,Alignment=2';
+    await runFfmpeg([
+      '-y',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      concatFile,
+      '-i',
+      mixedAudioPath,
+      '-vf',
+      `subtitles='${escapedSrt}':force_style='${subStyle}'`,
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '20',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-shortest',
+      '-movflags',
+      '+faststart',
+      outMp4
+    ]);
+  } else {
+    await runFfmpeg([
+      '-y',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      concatFile,
+      '-i',
+      mixedAudioPath,
+      '-c:v',
+      'copy',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-shortest',
+      '-movflags',
+      '+faststart',
+      outMp4
+    ]);
+  }
+
+  const sizeMb = +(fs.statSync(outMp4).size / (1024 * 1024)).toFixed(2);
+  onProgress?.({ stage: 'done', percent: 100, message: `Real 3D Pixar Cinema MP4 ready (${sizeMb} MB)!` });
+
+  return {
+    renderId,
+    renderDir,
+    videoPath: outMp4,
+    thumbnailPath: thumbPath,
+    srtPath,
+    sizeMb,
+    usedEngine: `${usedEngine} • ${aiImageClipsCount}/${activeScenes.length} Pixar 3D AI Shots (${aiVideoClipsCount} Motion Video)`,
+    videoUrl: `/outputs/${renderId}/video.mp4`,
+    thumbnailUrl: `/outputs/${renderId}/thumbnail.png`,
+    srtUrl: `/outputs/${renderId}/subtitles.srt`,
+    metadataTxtUrl: `/outputs/${renderId}/youtube-metadata.txt`
+  };
+}

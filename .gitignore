@@ -1,0 +1,7 @@
+node_modules/
+dist/
+outputs/
+server/dist-engine.mjs
+.toonforge-youtube-auth.json
+.toonforge-history.json
+.toonforge-autopilot.json

@@ -1,0 +1,96 @@
+name: Daily 5-Min 3D Kids Cartoon Auto-Publisher
+
+on:
+  # Runs automatically EVERY DAY at 13:00 UTC = 20:00 WIB (US Morning Prime Time) — PC can stay OFF!
+  schedule:
+    - cron: '0 13 * * *'
+
+  # Also lets you trigger a brand-new 5-minute cartoon with 1 tap from your phone/browser anytime!
+  workflow_dispatch:
+    inputs:
+      custom_topic:
+        description: 'Optional custom English story topic (leave empty for auto-pick from 60+ kids bank)'
+        required: false
+        default: ''
+      duration_mode:
+        description: 'Video duration'
+        type: choice
+        default: 'full'
+        options:
+          - full
+          - sample
+      privacy:
+        description: 'YouTube upload visibility'
+        type: choice
+        default: 'public'
+        options:
+          - public
+          - unlisted
+          - private
+      resolution:
+        description: 'Export resolution'
+        type: choice
+        default: '720p'
+        options:
+          - 720p
+          - 1080p
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-upload-youtube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout ToonForge Studio
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg & Crisp Fonts
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Dependencies & Build Headless Engine
+        run: |
+          npm ci
+          npm run build:engine
+
+      - name: Generate Unique 5-Min 3D Pixar Cartoon & Auto-Upload to YouTube
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          CHANNEL_NAME: ${{ vars.CHANNEL_NAME || 'ViraToon' }}
+          CHANNEL_TAGLINE: ${{ vars.CHANNEL_TAGLINE || 'Funny 5-Min Kids Cartoons' }}
+          CUSTOM_TOPIC: ${{ github.event.inputs.custom_topic || '' }}
+          DURATION_MODE: ${{ github.event.inputs.duration_mode || 'full' }}
+          YOUTUBE_PRIVACY: ${{ github.event.inputs.privacy || 'public' }}
+          VIDEO_RESOLUTION: ${{ github.event.inputs.resolution || '720p' }}
+          RENDER_ENGINE: 'pixar-ai-video'
+        run: node server/run-cloud-daily.js
+
+      - name: Save Anti-Repeat Episode History Back to Repo
+        run: |
+          git config user.name "ToonForge Cloud Bot"
+          git config user.email "bot@toonforge.local"
+          git add cloud-history.json
+          git diff --staged --quiet || git commit -m "chore: record daily cartoon episode in cloud-history"
+          git push
+
+      - name: Upload Thumbnail & SEO Summary Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-cartoon-metadata-${{ github.run_number }}
+          path: outputs/cloud-latest/
+          retention-days: 7

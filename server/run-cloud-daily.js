@@ -1,0 +1,205 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { enhanceProjectWithFreeAI } from './aiScriptService.js';
+import { renderPixarCinemaMaster } from './pixarVideoComposer.js';
+import { loadYouTubeConfig, uploadVideoToYouTube } from './youtubeService.js';
+
+const CLOUD_HISTORY_PATH = path.resolve(process.cwd(), 'cloud-history.json');
+
+function loadCloudHistory() {
+  if (!fs.existsSync(CLOUD_HISTORY_PATH)) {
+    return { entries: [] };
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(CLOUD_HISTORY_PATH, 'utf-8'));
+    return { entries: Array.isArray(parsed.entries) ? parsed.entries : [] };
+  } catch {
+    return { entries: [] };
+  }
+}
+
+function saveCloudHistory(data) {
+  fs.writeFileSync(CLOUD_HISTORY_PATH, JSON.stringify(data, null, 2));
+}
+
+function loadOptionalChannelLogoDataUrl() {
+  const candidates = [
+    path.resolve(process.cwd(), 'assets', 'channel-logo.png'),
+    path.resolve(process.cwd(), 'assets', 'channel-logo.jpg'),
+    path.resolve(process.cwd(), 'assets', 'channel-logo.webp')
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      const ext = path.extname(p).slice(1).toLowerCase();
+      const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+      const b64 = fs.readFileSync(p).toString('base64');
+      console.log(`[CloudDaily] Loaded custom top-left channel logo: ${path.basename(p)}`);
+      return `data:${mime};base64,${b64}`;
+    }
+  }
+  return null;
+}
+
+async function main() {
+  const dryRun = process.argv.includes('--dry-run');
+  const enginePath = path.resolve(process.cwd(), 'server', 'dist-engine.mjs');
+  if (!fs.existsSync(enginePath)) {
+    throw new Error('Missing server/dist-engine.mjs. Run `npm run build:engine` first.');
+  }
+
+  const engine = await import(`file:///${enginePath.replace(/\\/g, '/')}`);
+  const history = loadCloudHistory();
+  const usedTopicIds = history.entries.map((e) => e.topicId).filter(Boolean);
+  const latest = history.entries[0] || null;
+
+  const channelName = process.env.CHANNEL_NAME || 'ViraToon';
+  const channelTagline = process.env.CHANNEL_TAGLINE || 'Funny 5-Min Kids Cartoons';
+  const outroHeadline = process.env.OUTRO_HEADLINE || "Don't Forget to LIKE & SUBSCRIBE!";
+  const outroSubline =
+    process.env.OUTRO_SUBLINE || 'Ring the bell for a new 5-minute kids cartoon every day!';
+  const privacyStatus = process.env.YOUTUBE_PRIVACY || 'public';
+  const resolution = process.env.VIDEO_RESOLUTION || '720p';
+  const durationMode = process.env.DURATION_MODE || 'full'; // 'full' (300s) or 'sample' (20s)
+  const renderEngine = process.env.RENDER_ENGINE || 'pixar-ai-video';
+  const hfToken = process.env.HF_TOKEN || '';
+  const geminiApiKey = process.env.GEMINI_API_KEY || '';
+  const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const customTopic = process.env.CUSTOM_TOPIC || '';
+
+  const brand = {
+    channelName,
+    tagline: channelTagline,
+    logoDataUrl: loadOptionalChannelLogoDataUrl(),
+    logoBadgeIcon: 'fox',
+    logoAccentColor: '#FF6B35',
+    logoSize: 1.0,
+    logoOpacity: 0.94,
+    showSubtitles: true,
+    outroHeadline,
+    outroSubline
+  };
+
+  console.log(`[CloudDaily] Generating unique 1-story 5:00 episode #${history.entries.length + 1} for ${channelName}...`);
+  const baseProject = engine.generateUniqueDailyProject({
+    usedTopicIds,
+    lastArtStyle: latest?.artStyle,
+    lastPlotArchetype: latest?.plotArchetype,
+    lastLeadCharacter: latest?.leadCharacter,
+    lastMusicMood: latest?.musicMood,
+    customTopicTitle: customTopic || undefined,
+    preferredNiche: 'any',
+    forcedStyle: 'pixar-3d-glossy',
+    brand,
+    episodeNumber: history.entries.length + 1
+  });
+
+  const { project, scriptSource } = await enhanceProjectWithFreeAI({
+    project: baseProject,
+    aiProvider: geminiApiKey ? 'gemini-free' : 'offline',
+    geminiApiKey,
+    geminiModel,
+    generateYouTubeSEO: engine.generateYouTubeSEO
+  });
+
+  project.seo.privacyStatus = privacyStatus;
+
+  console.log(`[CloudDaily] Title: "${project.title}"`);
+  console.log(`[CloudDaily] Script Source: ${scriptSource}`);
+  console.log(`[CloudDaily] Scenes: ${project.scenes.length} | Locked Setting: ${project.scenes[1]?.background}`);
+
+  if (dryRun) {
+    console.log('[CloudDaily] --dry-run complete! Everything is ready for cloud execution.');
+    return;
+  }
+
+  const width = resolution === '1080p' ? 1920 : 1280;
+  const height = resolution === '1080p' ? 1080 : 720;
+  const durationSeconds = durationMode === 'sample' ? 20 : 300;
+
+  const rendered = await renderPixarCinemaMaster({
+    project,
+    width,
+    height,
+    fps: 24,
+    durationSeconds,
+    enableAiVideo: renderEngine !== 'pixar-ai-image',
+    hfToken,
+    geminiApiKey,
+    onProgress: (p) => {
+      console.log(`[CloudDaily] [${p.percent}%] (${p.stage}) ${p.message}`);
+    }
+  });
+
+  console.log(`[CloudDaily] Master MP4 built: ${rendered.videoPath} (${rendered.sizeMb} MB)`);
+
+  // Save latest artifact copy in predictable folder for GitHub Actions artifact upload
+  const latestDir = path.resolve(process.cwd(), 'outputs', 'cloud-latest');
+  fs.mkdirSync(latestDir, { recursive: true });
+  fs.copyFileSync(rendered.thumbnailPath, path.join(latestDir, 'thumbnail.png'));
+  fs.copyFileSync(rendered.srtPath, path.join(latestDir, 'subtitles.srt'));
+  fs.copyFileSync(
+    path.join(rendered.renderDir, 'youtube-metadata.txt'),
+    path.join(latestDir, 'youtube-metadata.txt')
+  );
+
+  // Automatic Upload to YouTube if YouTube OAuth secrets are configured!
+  let ytResult = null;
+  const ytCfg = loadYouTubeConfig();
+  if (ytCfg.tokens && ytCfg.clientId && ytCfg.clientSecret) {
+    console.log(`[CloudDaily] Uploading directly to YouTube (${privacyStatus})...`);
+    ytResult = await uploadVideoToYouTube({
+      videoPath: rendered.videoPath,
+      thumbnailPath: rendered.thumbnailPath,
+      srtPath: rendered.srtPath,
+      metadata: project.seo
+    });
+    console.log(`[CloudDaily] UPLOADED TO YOUTUBE! Watch: ${ytResult.youtubeUrl}`);
+    if (ytResult.warnings?.length) {
+      console.warn('[CloudDaily] Upload notes:', ytResult.warnings.join(' | '));
+    }
+  } else {
+    console.warn('[CloudDaily] YouTube secrets not configured yet — skipped direct upload.');
+  }
+
+  // Record to cloud-history.json so tomorrow NEVER repeats this episode!
+  history.entries.unshift({
+    id: `cloud_${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    topicId: project.topicId,
+    title: project.title,
+    niche: project.niche,
+    artStyle: project.artStyle,
+    plotArchetype: project.plotArchetype,
+    leadCharacter: project.scenes[1]?.leadCharacter || 'kiki-bunny',
+    sideCharacter: project.scenes[1]?.sideCharacter || 'milo-fox',
+    musicMood: project.musicMood,
+    musicSeed: project.musicSeed,
+    scriptSource,
+    sizeMb: rendered.sizeMb,
+    youtubeVideoId: ytResult?.videoId || null,
+    youtubeUrl: ytResult?.youtubeUrl || null
+  });
+  history.entries = history.entries.slice(0, 500);
+  saveCloudHistory(history);
+
+  // Write nice summary for GitHub Actions dashboard
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const summaryMd = [
+      `## 🎬 ToonForge Daily Cartoon Published!`,
+      `- **Channel:** ${channelName}`,
+      `- **Title:** ${project.seo.title}`,
+      `- **Script Engine:** ${scriptSource}`,
+      `- **Visual & Audio:** ${rendered.usedEngine}`,
+      `- **File Size:** ${rendered.sizeMb} MB`,
+      ytResult
+        ? `- **YouTube Link:** ${ytResult.youtubeUrl}\n- **YouTube Studio:** ${ytResult.studioUrl}`
+        : `- **YouTube Upload:** Skipped (configure YouTube Secrets in GitHub Repo Settings)`
+    ].join('\n');
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryMd + '\n');
+  }
+}
+
+main().catch((err) => {
+  console.error('[CloudDaily] FATAL:', err);
+  process.exit(1);
+});
