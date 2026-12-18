@@ -300,24 +300,29 @@ export async function renderPixarCinemaMaster({
         segOut
       ]);
     } else if (asset?.imgPath && fs.existsSync(asset.imgPath)) {
-      // REAL FLUX / SDXL 3D PIXAR CGI STILL with buttery smooth 2.5D Ken Burns zoom/pan!
+      // REAL FLUX / SDXL 3D PIXAR CGI STILL with buttery smooth 2.5D Ken Burns zoom & pan!
+      // CRITICAL: Do NOT pass `-loop 1` before `-i asset.imgPath` — zoompan generates `d=frames` moving frames from 1 input image!
       const frames = Math.max(24, Math.ceil(sc.duration * fps));
       const zoomExpr =
         i % 2 === 0
-          ? `min(zoom+0.0007,1.16)`
-          : `if(lte(zoom,1.0),1.16,max(1.001,zoom-0.0007))`;
-      const xExpr = i % 3 === 0 ? 'iw/2-(iw/zoom/2)' : `iw/2-(iw/zoom/2)+sin(on/40)*30`;
+          ? `min(zoom+0.0006,1.22)`
+          : `if(eq(on,1),1.22,max(1.0,zoom-0.0006))`;
+      const xExpr =
+        i % 3 === 0
+          ? `iw/2-(iw/zoom/2)+sin(on/36)*48`
+          : i % 3 === 1
+            ? `iw/2-(iw/zoom/2)-sin(on/32)*48`
+            : `iw/2-(iw/zoom/2)+cos(on/40)*36`;
+      const yExpr = `ih/2-(ih/zoom/2)+sin(on/50)*18`;
 
       await runFfmpeg([
         '-y',
-        '-loop',
-        '1',
         '-i',
         asset.imgPath,
         '-i',
         overlayPng,
         '-filter_complex',
-        `[0:v]scale=${width * 2}:${height * 2}:flags=lanczos:force_original_aspect_ratio=increase,crop=${width * 2}:${height * 2},zoompan=z='${zoomExpr}':x='${xExpr}':y='ih/2-(ih/zoom/2)':d=${frames}:s=${width}x${height}:fps=${fps},setsar=1[bg];[bg][1:v]overlay=0:0,fade=t=in:st=0:d=0.35,fade=t=out:st=${Math.max(0, sc.duration - 0.35).toFixed(2)}:d=0.35[out]`,
+        `[0:v]scale=${width * 2}:${height * 2}:flags=lanczos:force_original_aspect_ratio=increase,crop=${width * 2}:${height * 2},zoompan=z='${zoomExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=${width}x${height}:fps=${fps},setsar=1[bg];[bg][1:v]overlay=0:0,fade=t=in:st=0:d=0.35,fade=t=out:st=${Math.max(0, sc.duration - 0.35).toFixed(2)}:d=0.35[out]`,
         '-map',
         '[out]',
         '-t',
@@ -333,30 +338,63 @@ export async function renderPixarCinemaMaster({
         segOut
       ]);
     } else {
-      // Emergency offline Canvas fallback (only if completely disconnected from internet)
-      const fallbackPng = path.join(segDir, `fb_${String(i).padStart(3, '0')}.png`);
-      engine.renderFrameAtTime(overlayCtx, project, sampleTime, width, height, logoImg);
-      fs.writeFileSync(fallbackPng, overlayCanvas.toBuffer('image/png'));
-      await runFfmpeg([
-        '-y',
-        '-loop',
-        '1',
-        '-i',
-        fallbackPng,
-        '-t',
-        durStr,
-        '-r',
-        String(fps),
-        '-c:v',
-        'libx264',
-        '-preset',
-        'veryfast',
-        '-crf',
-        '21',
-        '-pix_fmt',
-        'yuv420p',
-        segOut
-      ]);
+      // NEVER render a frozen 1-frame PNG! Render FULL 24fps living animated cartoon frames directly into FFmpeg!
+      const segFrames = Math.max(24, Math.ceil(sc.duration * fps));
+      const animCanvas = createCanvas(width, height);
+      const animCtx = animCanvas.getContext('2d');
+      let ffErr = '';
+      const ffProc = spawn(
+        'ffmpeg',
+        [
+          '-y',
+          '-f',
+          'image2pipe',
+          '-vcodec',
+          'mjpeg',
+          '-framerate',
+          String(fps),
+          '-i',
+          'pipe:0',
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          '21',
+          '-pix_fmt',
+          'yuv420p',
+          '-t',
+          durStr,
+          segOut
+        ],
+        { windowsHide: true }
+      );
+      ffProc.stderr.on('data', (d) => {
+        ffErr += d.toString();
+      });
+      const ffDone = new Promise((resolve, reject) => {
+        ffProc.on('error', reject);
+        ffProc.on('close', (code) => {
+          if (code === 0) resolve();
+          else reject(new Error(`FFmpeg 24fps fallback failed (${code}): ${ffErr.slice(-260)}`));
+        });
+      });
+
+      const subDisabledProject = { ...project, brand: { ...project.brand, showSubtitles: false } };
+      for (let f = 0; f < segFrames; f++) {
+        const gt = sc.startTime + f / fps;
+        engine.renderFrameAtTime(animCtx, subDisabledProject, gt, width, height, logoImg);
+        const buf = animCanvas.toBuffer('image/jpeg', 84);
+        const ok = ffProc.stdin.write(buf);
+        if (!ok) {
+          await new Promise((r) => ffProc.stdin.once('drain', r));
+        }
+        if (f % 24 === 0) {
+          await new Promise((r) => setImmediate(r));
+        }
+      }
+      ffProc.stdin.end();
+      await ffDone;
     }
 
     segmentPaths.push(segOut);

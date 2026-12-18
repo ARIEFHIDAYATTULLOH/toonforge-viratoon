@@ -144,6 +144,45 @@ async function generateViaGeminiFreeImage(prompt, geminiApiKey) {
   };
 }
 
+// Tier 1 Fastest Free API: Official HuggingFace Inference Router (requires free HF token with "Inference Providers" permission!)
+async function generateViaHfRouter(prompt, seed, hfToken) {
+  if (!hfToken || !hfToken.trim()) throw new Error('No HF token');
+  const models = [
+    'black-forest-labs/FLUX.1-schnell',
+    'stabilityai/stable-diffusion-xl-base-1.0'
+  ];
+  let lastErr = null;
+  for (const model of models) {
+    try {
+      const r = await fetch(`https://router.huggingface.co/hf-inference/models/${model}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${hfToken.trim()}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          inputs: prompt,
+          parameters: { width: 1280, height: 720, seed: seed % 2147483647 }
+        }),
+        signal: AbortSignal.timeout(45000)
+      });
+      const ct = r.headers.get('content-type') || '';
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (r.ok && ct.startsWith('image/') && buf.length > 5000) {
+        return {
+          buffer: buf,
+          ext: ct.includes('png') ? 'png' : ct.includes('webp') ? 'webp' : 'jpg',
+          provider: `HF Inference ${model.split('/')[1]} (Free)`
+        };
+      }
+      lastErr = new Error(`HF Router ${model} HTTP ${r.status}: ${buf.toString().slice(0, 120)}`);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('HF Router unavailable');
+}
+
 // Generic Gradio Space Caller for our 4-Space Free FLUX / Z-Image Rotation Pool!
 async function callGradioImageSpace({ host, endpoint, payload, hfToken, label }) {
   const callRes = await fetch(`https://${host}/gradio_api/call${endpoint}`, {
@@ -449,15 +488,24 @@ export async function generatePixarAssetsForScene({
   let imageProvider = 'Cached 3D Pixar CGI';
   let videoProvider = null;
 
-  // 1. Generate or reuse real 3D Pixar CGI Image across 4-Space Free FLUX/Z-Image pool + AI Horde backup!
+  // 1. Generate or reuse real 3D Pixar CGI Image across HF Inference Router -> 4-Space Pool -> AI Horde!
   if (forceRefresh || !fs.existsSync(imgFile) || fs.statSync(imgFile).size < 5000) {
     let generated = null;
     const errs = [];
 
-    try {
-      generated = await generateViaMultiSpacePool(imagePrompt, episodeSeed, hfToken, sceneIndex);
-    } catch (e) {
-      errs.push(`Spaces: ${e.message}`);
+    if (hfToken && hfToken.trim()) {
+      try {
+        generated = await generateViaHfRouter(imagePrompt, episodeSeed, hfToken);
+      } catch (e) {
+        errs.push(`HF-Router: ${e.message}`);
+      }
+    }
+    if (!generated) {
+      try {
+        generated = await generateViaMultiSpacePool(imagePrompt, episodeSeed, hfToken, sceneIndex);
+      } catch (e) {
+        errs.push(`Spaces: ${e.message}`);
+      }
     }
     if (!generated) {
       try {
@@ -485,13 +533,15 @@ export async function generatePixarAssetsForScene({
         fs.writeFileSync(vidFile, vRes.buffer);
         aiVideoUrl = `/outputs/_ai_cache/vid_${hashKey}.mp4`;
         videoProvider = vRes.provider;
-      } catch {
+      } catch (wanErr) {
+        console.warn(`[PixarAI] Wan2.2 note (scene ${sceneIndex + 1}): ${wanErr.message}`);
         try {
           const vRes2 = await animateViaLtxVideo(imgFile, motionPrompt, episodeSeed + sceneIndex, hfToken);
           fs.writeFileSync(vidFile, vRes2.buffer);
           aiVideoUrl = `/outputs/_ai_cache/vid_${hashKey}.mp4`;
           videoProvider = vRes2.provider;
-        } catch {
+        } catch (ltxErr) {
+          console.warn(`[PixarAI] LTX-Video note (scene ${sceneIndex + 1}): ${ltxErr.message}`);
           aiVideoUrl = null;
           videoProvider = '2.5D Cinematic Pixar Motion (Free Fallback)';
         }
