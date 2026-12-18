@@ -56,12 +56,56 @@ const NATURAL_VOICE_MAP = {
 // Clean spoken text so Neural TTS reads naturally with warm intonation (never spells out ALL-CAPS or robotic dashes!)
 function cleanForNaturalSpeech(rawText) {
   return String(rawText || '')
+    .replace(/\[(NARRATOR|LEAD|SIDE|HOST|KID|FRIEND)\]\s*:?\s*/gi, '')
     .replace(/\b([A-Z]{3,})\b/g, (word) => word[0] + word.slice(1).toLowerCase())
     .replace(/—/g, ', ')
     .replace(/!{2,}/g, '!')
     .replace(/\?{2,}/g, '?')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+// Parse multi-character script lines like "[NARRATOR] ... [LEAD] ... [SIDE] ..." so characters genuinely converse!
+function parseDialogueSegments(rawText, scene, voicePreset, sceneIndex) {
+  const raw = String(rawText || '').trim();
+  const tagRegex = /\[(NARRATOR|LEAD|SIDE)\]\s*:?\s*/gi;
+  const matches = [...raw.matchAll(tagRegex)];
+
+  const resolveVoiceKey = (role) => {
+    if (role === 'LEAD') return scene.leadCharacter || 'kiki-bunny';
+    if (role === 'SIDE') return scene.sideCharacter || 'ollie-octopus';
+    return 'narrator';
+  };
+
+  if (matches.length > 0 && voicePreset === 'duet-dynamic') {
+    const segments = [];
+    for (let m = 0; m < matches.length; m++) {
+      const role = matches[m][1].toUpperCase();
+      const start = matches[m].index + matches[m][0].length;
+      const end = m + 1 < matches.length ? matches[m + 1].index : raw.length;
+      const lineText = cleanForNaturalSpeech(raw.slice(start, end));
+      if (lineText.length >= 2) {
+        segments.push({ speakerKey: resolveVoiceKey(role), text: lineText });
+      }
+    }
+    if (segments.length > 0) return segments;
+  }
+
+  // Fallback single-speaker resolution when narration has no inline [LEAD]/[SIDE] speaker cues
+  const cleanText = cleanForNaturalSpeech(raw);
+  if (!cleanText) return [];
+
+  let speakerKey = 'narrator';
+  if (voicePreset === 'duet-dynamic') {
+    if (scene.speakingCharacter === 'lead') speakerKey = scene.leadCharacter;
+    else if (scene.speakingCharacter === 'side' && scene.sideCharacter) speakerKey = scene.sideCharacter;
+    else speakerKey = 'narrator';
+  } else if (voicePreset === 'uk-cinematic') {
+    speakerKey = sceneIndex % 2 === 0 ? 'ollie-octopus' : 'luna-owl';
+  } else if (voicePreset === 'us-storyteller') {
+    speakerKey = sceneIndex % 2 === 0 ? 'kiki-bunny' : 'narrator';
+  }
+  return [{ speakerKey, text: cleanText }];
 }
 
 function runProcess(cmd, args, timeoutMs = 45000) {
@@ -170,57 +214,88 @@ export async function generateFullVoiceoverTrack({
   for (let i = 0; i < scenes.length; i++) {
     const scene = scenes[i];
     const fittedPath = path.join(voiceDir, `scene_${String(i).padStart(3, '0')}.wav`);
-    const text = cleanForNaturalSpeech(scene.narration || '');
+    const segments = parseDialogueSegments(scene.narration || '', scene, voicePreset, i);
 
     onProgress?.({
       stage: 'tts',
       percent: Math.round(((i + 0.5) / scenes.length) * 100),
-      message: `Generating natural English voiceover (${i + 1}/${scenes.length}): ${scene.chapterTitle}`
+      message: `Generating multi-voice English acting (${i + 1}/${scenes.length}): ${scene.chapterTitle}`
     });
 
-    if (!text) {
+    if (segments.length === 0) {
       await createSilenceWav(fittedPath, scene.duration);
       fittedClips.push(fittedPath);
       continue;
     }
 
-    let speakerKey = 'narrator';
-    if (voicePreset === 'duet-dynamic') {
-      if (scene.speakingCharacter === 'lead') speakerKey = scene.leadCharacter;
-      else if (scene.speakingCharacter === 'side' && scene.sideCharacter) speakerKey = scene.sideCharacter;
-      else speakerKey = 'narrator';
-    } else if (voicePreset === 'uk-cinematic') {
-      speakerKey = i % 2 === 0 ? 'ollie-octopus' : 'luna-owl';
-    } else if (voicePreset === 'us-storyteller') {
-      speakerKey = i % 2 === 0 ? 'kiki-bunny' : 'narrator';
-    } else {
-      speakerKey = 'narrator';
-    }
+    const lineWavs = [];
+    for (let s = 0; s < segments.length; s++) {
+      const seg = segments[s];
+      const voiceCfg = NATURAL_VOICE_MAP[seg.speakerKey] || NATURAL_VOICE_MAP.narrator;
+      const rawMp3 = path.join(voiceDir, `raw_${i}_${s}.mp3`);
+      const rawWav = path.join(voiceDir, `raw_${i}_${s}.wav`);
+      const normWav = path.join(voiceDir, `line_${i}_${s}.wav`);
 
-    const voiceCfg = NATURAL_VOICE_MAP[speakerKey] || NATURAL_VOICE_MAP.narrator;
-    const rawMp3 = path.join(voiceDir, `raw_${i}.mp3`);
-    const rawWav = path.join(voiceDir, `raw_${i}.wav`);
-
-    let synthesized = null;
-    try {
-      await synthesizeEdgeTts(text, voiceCfg, rawMp3);
-      if (fs.existsSync(rawMp3) && fs.statSync(rawMp3).size > 400) {
-        synthesized = rawMp3;
-        edgeSuccessCount++;
-      }
-    } catch {
+      let synthesized = null;
       try {
-        await synthesizeWindowsOfflineTts(text, rawWav);
-        if (fs.existsSync(rawWav) && fs.statSync(rawWav).size > 400) {
-          synthesized = rawWav;
+        await synthesizeEdgeTts(seg.text, voiceCfg, rawMp3);
+        if (fs.existsSync(rawMp3) && fs.statSync(rawMp3).size > 400) {
+          synthesized = rawMp3;
+          edgeSuccessCount++;
         }
       } catch {
-        synthesized = null;
+        try {
+          await synthesizeWindowsOfflineTts(seg.text, rawWav);
+          if (fs.existsSync(rawWav) && fs.statSync(rawWav).size > 400) {
+            synthesized = rawWav;
+          }
+        } catch {
+          synthesized = null;
+        }
+      }
+
+      if (synthesized) {
+        // Convert each character line cleanly to 44.1kHz stereo WAV with a 0.18s natural conversational pause after it
+        await runProcess('ffmpeg', [
+          '-y',
+          '-i',
+          synthesized,
+          '-af',
+          'highpass=f=75,apad=pad_dur=0.18',
+          '-ar',
+          '44100',
+          '-ac',
+          '2',
+          normWav
+        ]);
+        lineWavs.push(normWav);
       }
     }
 
-    if (synthesized) {
-      await convertAndFitClip(synthesized, fittedPath, scene.duration);
+    if (lineWavs.length === 1) {
+      await convertAndFitClip(lineWavs[0], fittedPath, scene.duration);
+    } else if (lineWavs.length > 1) {
+      const lineConcatPath = path.join(voiceDir, `lines_${i}.txt`);
+      const mergedRawWav = path.join(voiceDir, `merged_${i}.wav`);
+      fs.writeFileSync(
+        lineConcatPath,
+        lineWavs.map((p) => `file '${path.basename(p)}'`).join('\n')
+      );
+      await runProcess('ffmpeg', [
+        '-y',
+        '-f',
+        'concat',
+        '-safe',
+        '0',
+        '-i',
+        lineConcatPath,
+        '-ar',
+        '44100',
+        '-ac',
+        '2',
+        mergedRawWav
+      ]);
+      await convertAndFitClip(mergedRawWav, fittedPath, scene.duration);
     } else {
       await createSilenceWav(fittedPath, scene.duration);
     }

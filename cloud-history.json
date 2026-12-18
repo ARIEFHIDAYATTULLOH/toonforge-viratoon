@@ -1,6 +1,23 @@
 {
   "entries": [
     {
+      "id": "cloud_1797612089043",
+      "createdAt": "2026-12-18T16:41:29.043Z",
+      "topicId": "kids-ticklish-cactus",
+      "title": "The Desert Cactus That Only Bloomed When You Told a Joke!",
+      "niche": "cozy-mystery",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "rival-to-friends",
+      "leadCharacter": "bram-bear",
+      "sideCharacter": "zuzu-cat",
+      "musicMood": "retro-swing",
+      "musicSeed": 2453526788,
+      "scriptSource": "Offline Multi-Plot Engine (AI fallback: gemini-flash-latest HTTP 503: {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are u)",
+      "sizeMb": 68.96,
+      "youtubeVideoId": "4aov1zLwfV0",
+      "youtubeUrl": "https://www.youtube.com/watch?v=4aov1zLwfV0"
+    },
+    {
       "id": "cloud_1797610942301",
       "createdAt": "2026-12-18T16:22:22.301Z",
       "topicId": "kids-pancake-trampoline",

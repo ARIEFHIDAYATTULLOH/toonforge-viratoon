@@ -728,7 +728,7 @@ export function buildProjectFromTemplate(
       categoryId: '1',
       categoryLabel: 'Film & Animation',
       language: 'en',
-      madeForKids: true,
+      madeForKids: false,
       privacyStatus: 'private',
       pinnedComment: '',
       thumbnailHeadline: '',

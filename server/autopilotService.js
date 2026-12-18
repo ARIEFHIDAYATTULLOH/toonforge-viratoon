@@ -20,7 +20,7 @@ const DEFAULT_CONFIG = {
   preferredNiche: 'any',
   aiProvider: 'offline', // 'offline' | 'gemini-free' | 'ollama'
   geminiApiKey: '',
-  geminiModel: 'gemini-3.5-flash-lite',
+  geminiModel: 'gemini-3.1-flash-lite',
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'llama3.2',
   topicQueue: [],

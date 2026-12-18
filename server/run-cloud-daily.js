@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { enhanceProjectWithFreeAI } from './aiScriptService.js';
 import { renderPixarCinemaMaster } from './pixarVideoComposer.js';
+import { generateViralShortTeaser } from './shortsGenerator.js';
 import { loadYouTubeConfig, uploadVideoToYouTube } from './youtubeService.js';
 
 const CLOUD_HISTORY_PATH = path.resolve(process.cwd(), 'cloud-history.json');
@@ -63,7 +64,10 @@ async function main() {
   const renderEngine = process.env.RENDER_ENGINE || 'pixar-ai-video';
   const hfToken = process.env.HF_TOKEN || '';
   const geminiApiKey = process.env.GEMINI_API_KEY || '';
-  const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const groqApiKey = process.env.GROQ_API_KEY || '';
+  const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
+  const audienceMode = (process.env.AUDIENCE_MODE || 'family-all-ages').toLowerCase();
+  const autoUploadShort = (process.env.AUTO_UPLOAD_SHORT || 'true').toLowerCase() !== 'false';
   const customTopic = process.env.CUSTOM_TOPIC || '';
 
   const brand = {
@@ -93,14 +97,18 @@ async function main() {
     episodeNumber: history.entries.length + 1
   });
 
+  baseProject.seo.madeForKids = audienceMode === 'made-for-kids';
+
   const { project, scriptSource } = await enhanceProjectWithFreeAI({
     project: baseProject,
-    aiProvider: geminiApiKey ? 'gemini-free' : 'offline',
+    aiProvider: geminiApiKey || groqApiKey ? 'gemini-free' : 'offline',
     geminiApiKey,
     geminiModel,
+    groqApiKey,
     generateYouTubeSEO: engine.generateYouTubeSEO
   });
 
+  project.seo.madeForKids = audienceMode === 'made-for-kids';
   project.seo.privacyStatus = privacyStatus;
 
   console.log(`[CloudDaily] Title: "${project.title}"`);
@@ -144,18 +152,43 @@ async function main() {
 
   // Automatic Upload to YouTube if YouTube OAuth secrets are configured!
   let ytResult = null;
+  let shortYtResult = null;
   const ytCfg = loadYouTubeConfig();
   if (ytCfg.tokens && ytCfg.clientId && ytCfg.clientSecret) {
-    console.log(`[CloudDaily] Uploading directly to YouTube (${privacyStatus})...`);
+    console.log(`[CloudDaily] Uploading full 5:00 episode directly to YouTube (${privacyStatus}, madeForKids=${project.seo.madeForKids})...`);
     ytResult = await uploadVideoToYouTube({
       videoPath: rendered.videoPath,
       thumbnailPath: rendered.thumbnailPath,
       srtPath: rendered.srtPath,
       metadata: project.seo
     });
-    console.log(`[CloudDaily] UPLOADED TO YOUTUBE! Watch: ${ytResult.youtubeUrl}`);
+    console.log(`[CloudDaily] UPLOADED FULL 5:00 VIDEO! Watch: ${ytResult.youtubeUrl}`);
     if (ytResult.warnings?.length) {
       console.warn('[CloudDaily] Upload notes:', ytResult.warnings.join(' | '));
+    }
+
+    // Automatic Viral Traffic Funnel: Generate & Upload 9:16 YouTube Short Teaser linking to the full 5-min episode!
+    if (autoUploadShort) {
+      try {
+        console.log('[CloudDaily] Building 9:16 Viral YouTube Short teaser to drive subscribers to the full episode...');
+        const shortPack = await generateViralShortTeaser({
+          masterVideoPath: rendered.videoPath,
+          project,
+          workDir: rendered.renderDir,
+          fullVideoUrl: ytResult.youtubeUrl,
+          totalDurationSec: durationSeconds
+        });
+        console.log(`[CloudDaily] 9:16 Short ready (${shortPack.sizeMb} MB, ${shortPack.clipDuration}s). Uploading to YouTube Shorts...`);
+        shortYtResult = await uploadVideoToYouTube({
+          videoPath: shortPack.shortVideoPath,
+          thumbnailPath: null,
+          srtPath: null,
+          metadata: shortPack.shortMetadata
+        });
+        console.log(`[CloudDaily] UPLOADED VIRAL YOUTUBE SHORT! Watch: ${shortYtResult.youtubeUrl}`);
+      } catch (shortErr) {
+        console.warn('[CloudDaily] Short teaser note (non-fatal):', shortErr.message);
+      }
     }
   } else {
     console.warn('[CloudDaily] YouTube secrets not configured yet — skipped direct upload.');
@@ -177,7 +210,9 @@ async function main() {
     scriptSource,
     sizeMb: rendered.sizeMb,
     youtubeVideoId: ytResult?.videoId || null,
-    youtubeUrl: ytResult?.youtubeUrl || null
+    youtubeUrl: ytResult?.youtubeUrl || null,
+    shortYoutubeVideoId: shortYtResult?.videoId || null,
+    shortYoutubeUrl: shortYtResult?.youtubeUrl || null
   });
   history.entries = history.entries.slice(0, 500);
   saveCloudHistory(history);
@@ -185,16 +220,20 @@ async function main() {
   // Write nice summary for GitHub Actions dashboard
   if (process.env.GITHUB_STEP_SUMMARY) {
     const summaryMd = [
-      `## 🎬 ToonForge Daily Cartoon Published!`,
+      `## 🎬 ToonForge Daily Cartoon + Viral Short Published!`,
       `- **Channel:** ${channelName}`,
       `- **Title:** ${project.seo.title}`,
       `- **Script Engine:** ${scriptSource}`,
+      `- **Audience Mode:** ${project.seo.madeForKids ? 'Made for Kids' : 'Family All-Ages Comedy (Full RPM + Comments + Bell)'}`,
       `- **Visual & Audio:** ${rendered.usedEngine}`,
       `- **File Size:** ${rendered.sizeMb} MB`,
       ytResult
-        ? `- **YouTube Link:** ${ytResult.youtubeUrl}\n- **YouTube Studio:** ${ytResult.studioUrl}`
-        : `- **YouTube Upload:** Skipped (configure YouTube Secrets in GitHub Repo Settings)`
-    ].join('\n');
+        ? `- **Full 5-Min Video:** ${ytResult.youtubeUrl}\n- **YouTube Studio:** ${ytResult.studioUrl}`
+        : `- **YouTube Upload:** Skipped (configure YouTube Secrets in GitHub Repo Settings)`,
+      shortYtResult ? `- **Viral 9:16 Short Teaser:** ${shortYtResult.youtubeUrl}` : ''
+    ]
+      .filter(Boolean)
+      .join('\n');
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryMd + '\n');
   }
 }

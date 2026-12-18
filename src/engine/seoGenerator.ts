@@ -18,16 +18,23 @@ export function formatSrtTime(seconds: number): string {
   return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
 }
 
+export function stripSpeakerTags(rawText: string): string {
+  return String(rawText || '')
+    .replace(/\[(NARRATOR|LEAD|SIDE|HOST|KID|FRIEND)\]\s*:?\s*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function generateSrtSubtitles(project: VideoProject): string {
   const timeline = computeTimeline(project.scenes);
   let counter = 1;
   const blocks: string[] = [];
 
   for (const item of timeline) {
-    const text = item.scene.narration.trim();
+    const text = stripSpeakerTags(item.scene.narration);
     if (!text) continue;
     const words = text.split(/\s+/);
-    const chunkSize = 13;
+    const chunkSize = 11;
     const totalChunks = Math.ceil(words.length / chunkSize);
     const chunkDur = item.scene.duration / totalChunks;
 
@@ -48,89 +55,86 @@ const NICHE_SEO: Record<
   { hashtags: string[]; tags: string[]; hookLine: string; categoryId: string; categoryLabel: string }
 > = {
   'science-fable': {
-    hashtags: ['#FunnyKidsCartoon', '#KidsAnimation', '#CartoonForKids', '#5MinuteCartoon', '#KidsComedy'],
+    hashtags: ['#3DAnimation', '#FunnyCartoon', '#AnimatedShort', '#FamilyComedy', '#CartoonStory'],
     tags: [
-      'funny cartoon for kids',
-      'kids cartoon 5 minutes',
-      'hilarious kids animation',
-      'funny animated stories for kids',
-      'english kids cartoon',
-      'silly cartoon comedy',
-      'kids cartoons in english',
-      'family friendly cartoon',
-      'funny animal cartoon',
-      'original kids animation',
-      'bedtime funny cartoon',
-      'cartoon stories for children'
+      'funny 3d animated short',
+      'hilarious cartoon episode',
+      'family comedy animation',
+      'original animated story',
+      'funny animal animation',
+      'pixar style short film',
+      'english cartoon comedy',
+      '5 minute animated short',
+      'laugh out loud cartoon',
+      'cute 3d animation'
     ],
-    hookLine: 'Get ready for 5 minutes of nonstop giggles, silly cartoon sound effects, and wacky adventures for kids!',
+    hookLine: 'One wild idea, two chaotic best friends, and 5 minutes of nonstop animated comedy!',
     categoryId: '1',
     categoryLabel: 'Film & Animation'
   },
   'cozy-mystery': {
-    hashtags: ['#FunnyKidsMystery', '#CartoonForKids', '#KidsComedy', '#AnimatedStories', '#KidsCartoon'],
+    hashtags: ['#AnimatedMystery', '#FunnyCartoon', '#3DAnimation', '#CartoonShort', '#FamilyAnimation'],
     tags: [
-      'funny kids mystery cartoon',
-      'silly detective cartoon for kids',
-      'funny cartoon 5 minutes',
-      'english kids cartoons',
-      'hilarious animated story',
-      'kids comedy cartoon',
+      'funny animated mystery',
+      'comedy detective cartoon',
+      '3d animated short film',
       'family friendly animation',
-      'funny bear cartoon',
-      'cartoon stories for kids',
-      'kids youtube cartoon'
+      'hilarious cartoon story',
+      'original 3d cartoon',
+      'funny animal short film',
+      'english animated episode',
+      'cartoon comedy 5 minutes'
     ],
-    hookLine: 'Can you solve this super silly cartoon mystery before our goofy heroes burst out laughing?',
+    hookLine: 'Can you spot the hilarious twist before our clueless detectives figure it out?',
     categoryId: '1',
     categoryLabel: 'Film & Animation'
   },
   'hidden-history': {
-    hashtags: ['#FunnyAnimalCartoon', '#KidsCartoon', '#CartoonComedy', '#KidsAnimation', '#FunnyStories'],
+    hashtags: ['#FunnyAnimals', '#3DAnimation', '#AnimatedShort', '#CartoonComedy', '#OriginalCartoon'],
     tags: [
-      'funny animal cartoon for kids',
-      'silly dinosaur cartoon',
-      '5 minute kids cartoon',
-      'kids comedy animation',
-      'english cartoon for children',
-      'funny stories for kids',
-      'hilarious animal animation',
-      'family cartoon',
-      'original kids cartoon'
+      'funny animal cartoon',
+      '3d animation comedy',
+      'hilarious animated short',
+      'original cartoon episode',
+      'family comedy cartoon',
+      '5 minute cartoon story',
+      'cute 3d short film',
+      'animated comedy series',
+      'english animation'
     ],
-    hookLine: 'Hilarious animal & dinosaur comedy packed with boings, giggles, and happy smiles for kids!',
+    hookLine: 'Wait until you see how this chaotic adventure spirals out of control in 5 hilarious minutes!',
     categoryId: '1',
     categoryLabel: 'Film & Animation'
   },
   'life-philosophy': {
-    hashtags: ['#KidsMoralStories', '#FunnyKidsCartoon', '#KidsAnimation', '#KindnessCartoon', '#CartoonForKids'],
+    hashtags: ['#AnimatedShort', '#HeartwarmingCartoon', '#3DAnimation', '#FunnyCartoon', '#FamilyStories'],
     tags: [
-      'funny moral stories for kids',
-      'kids kindness cartoon',
-      '5 minute kids animated story',
-      'funny bedtime stories for kids',
-      'english kids cartoon',
-      'preschool comedy cartoon',
-      'heartwarming kids animation',
-      'funny stories for children'
+      'heartwarming animated short',
+      'funny family cartoon',
+      '3d animated story',
+      'pixar inspired animation',
+      'original comedy cartoon',
+      '5 minute short film',
+      'feel good animation',
+      'english cartoon stories'
     ],
-    hookLine: 'A laugh-out-loud 5-minute cartoon with a sweet, joyful lesson for kids and families!',
+    hookLine: 'A laugh-out-loud 5-minute animated comedy with a surprisingly sweet ending for the whole family!',
     categoryId: '1',
     categoryLabel: 'Film & Animation'
   },
   'bedtime-adventure': {
-    hashtags: ['#KidsAdventureCartoon', '#FunnyCartoon', '#5MinuteStories', '#CartoonForKids', '#KidsAnimation'],
+    hashtags: ['#3DAnimation', '#AnimatedAdventure', '#FunnyCartoon', '#ShortFilm', '#FamilyComedy'],
     tags: [
-      'funny kids adventure cartoon',
-      '5 minute cartoon for kids',
-      'hilarious bedtime cartoon',
-      'english kids animated stories',
-      'silly cartoon adventures',
-      'family friendly kids cartoon',
-      'original kids cartoon series',
-      'cartoon comedy for children'
+      'funny adventure cartoon',
+      '3d animated short film',
+      'family animation comedy',
+      '5 minute animated episode',
+      'original english cartoon',
+      'hilarious cartoon adventure',
+      'cute animated characters',
+      'animation comedy series'
     ],
-    hookLine: 'Hop aboard for a super funny, colorful 5-minute cartoon adventure made to make kids laugh!',
+    hookLine: 'Buckle up for a colorful, chaotic 5-minute 3D animated adventure packed with plot twists and laughs!',
     categoryId: '1',
     categoryLabel: 'Film & Animation'
   }
@@ -158,15 +162,30 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
     .filter((w) => w.length > 3 && !STOP_WORDS.has(w))
     .slice(0, 6);
 
-  const mainTitle = `${project.title} 😂 Funny 5-Minute Kids Cartoon!`;
+  // Rotating High-CTR Mobile-Friendly Titles (stays <= 72 chars so the punchline never truncates on phones!)
+  const seedNum = (project.musicSeed || project.title.length * 13) % 5;
+  const cleanTitle = project.title.trim();
+  const ctrSuffixes = [
+    '😂 (3D Animated Short)',
+    '😱 Funny 3D Cartoon!',
+    '🤣 Wait For The Ending!',
+    '✨ 5-Min Animated Comedy',
+    '🔥 Original 3D Cartoon'
+  ];
+  const chosenSuffix = ctrSuffixes[seedNum];
+  const mainTitle =
+    cleanTitle.length > 56
+      ? `${cleanTitle.slice(0, 66)} 😂`
+      : `${cleanTitle} ${chosenSuffix}`;
+
   const altTitles = [
-    `${project.title} | Hilarious 5-Min Cartoon For Kids`,
-    `TRY NOT TO LAUGH! 😂 ${project.title} | Kids Cartoon`,
-    `${project.title} — ${project.brand.channelName} Funny Kids Episode`
+    `${cleanTitle} | Funny 3D Animated Short`,
+    `WAIT FOR THE TWIST! 😱 ${cleanTitle}`,
+    `${cleanTitle} — ${project.brand.channelName} Original Episode`
   ];
 
   const hashtags = [
-    ...nicheMeta.hashtags,
+    ...nicheMeta.hashtags.slice(0, 4),
     `#${project.brand.channelName.replace(/[^a-zA-Z0-9]/g, '')}`
   ];
 
@@ -177,11 +196,11 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
     new Set([
       ...nicheMeta.tags,
       ...keywordsFromTitle.map((k) => `${k} cartoon`),
-      ...keywordsFromTitle.map((k) => `${k} kids story`),
+      ...keywordsFromTitle.map((k) => `${k} animation`),
       cleanChannelTag,
       cleanStyleTag,
-      'youtube kids cartoon',
-      'original 3d cartoon'
+      '3d animated comedy',
+      'original animated short'
     ])
   )
     .map((t) => t.replace(/[^a-zA-Z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim())
@@ -198,36 +217,37 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
     }
   }
 
+  // Default: Family / All-Ages Animated Comedy (unlocks Comments, Notification Bell, End-Screen Subscribe Cards & 3x-5x higher RPM!)
+  const madeForKids = typeof project.seo?.madeForKids === 'boolean' ? project.seo.madeForKids : false;
+
+  const engagementBlock = madeForKids
+    ? `✨ Enjoyed this original 5-minute animated comedy? Explore our channel ${project.brand.channelName} for brand-new adventures every day!`
+    : `💬 QUESTION OF THE DAY:
+Which plot twist or funny moment in "${project.title}" caught you off guard? Drop a comment below — we pick our favorite viewer ideas for upcoming episodes!
+
+🔔 If this made you smile, hit LIKE, SUBSCRIBE to ${project.brand.channelName}, and turn on the notification bell for a brand-new 5-minute 3D animated short every day!`;
+
   const description = `${nicheMeta.hookLine}
 
-Welcome to ${project.brand.channelName}! In today's 5-minute original cartoon ("${project.title}"), ${project.subtitle || 'our characters embark on a vibrant animated journey crafted with custom visual artistry.'}
+In today's original 5-minute animated comedy from ${project.brand.channelName} ("${project.title}"), ${project.subtitle || 'two chaotic best friends turn a simple plan into an unforgettable animated adventure.'}
 
-✨ Visual Style: ${styleName}
-⏱️ Duration: 5:00 Full Episode
-🌍 Language: English (with full subtitles)
+⏱️ Full 5:00 Original Episode | 🌍 English Multi-Voice Comedy + Full Subtitles
 
-━━━━━━━━━━━━━━━━━━━━━━
-📑 CHAPTERS / TIMESTAMPS
-━━━━━━━━━━━━━━━━━━━━━━
+📑 CHAPTERS:
 ${chaptersText}
 
-━━━━━━━━━━━━━━━━━━━━━━
-💬 JOIN THE CONVERSATION
-━━━━━━━━━━━━━━━━━━━━━━
-Which scene or plot twist was your favorite? Leave a comment below — we read every single one and turn viewer ideas into upcoming episodes!
-
-🔔 Don't forget to LIKE, SUBSCRIBE, and ring the notification bell so you never miss our weekly 5-minute animated stories!
+${engagementBlock}
 
 ${hashtags.join(' ')}`;
 
-  const shortWords = project.title.split(/\s+/);
+  const shortWords = cleanTitle.replace(/[^a-zA-Z0-9\s!?'-]/g, '').split(/\s+/).filter(Boolean);
   const thumbHead =
-    shortWords.length <= 5
-      ? project.title.toUpperCase()
-      : shortWords.slice(-5).join(' ').toUpperCase() + '!';
+    shortWords.length <= 3
+      ? shortWords.join(' ').toUpperCase()
+      : shortWords.slice(-3).join(' ').toUpperCase() + '!';
 
   return {
-    title: mainTitle.slice(0, 100),
+    title: mainTitle.slice(0, 96),
     altTitles,
     description,
     hashtags,
@@ -235,10 +255,10 @@ ${hashtags.join(' ')}`;
     categoryId: nicheMeta.categoryId,
     categoryLabel: nicheMeta.categoryLabel,
     language: 'en',
-    madeForKids: true,
+    madeForKids,
     privacyStatus: 'private',
-    pinnedComment: `😂 Thanks for laughing with us! Which funny moment in "${project.title}" made you giggle the most? Tell us below! 👇🎉`,
+    pinnedComment: `😂 Be honest — which moment in "${project.title}" made you laugh the hardest? Tell us the timestamp below! 👇🔥`,
     thumbnailHeadline: thumbHead,
-    thumbnailSubtext: 'FUNNY 5-MIN KIDS CARTOON'
+    thumbnailSubtext: 'NEW 5-MIN 3D EPISODE'
   };
 }

@@ -67,15 +67,18 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
           CHANNEL_NAME: ${{ vars.CHANNEL_NAME || 'ViraToon' }}
-          CHANNEL_TAGLINE: ${{ vars.CHANNEL_TAGLINE || 'Funny 5-Min Kids Cartoons' }}
+          CHANNEL_TAGLINE: ${{ vars.CHANNEL_TAGLINE || 'Original 5-Min 3D Animated Comedy' }}
           CUSTOM_TOPIC: ${{ github.event.inputs.custom_topic || '' }}
           DURATION_MODE: ${{ github.event.inputs.duration_mode || 'full' }}
           YOUTUBE_PRIVACY: ${{ github.event.inputs.privacy || 'public' }}
           VIDEO_RESOLUTION: ${{ github.event.inputs.resolution || '720p' }}
+          AUDIENCE_MODE: ${{ vars.AUDIENCE_MODE || 'family-all-ages' }}
+          AUTO_UPLOAD_SHORT: ${{ vars.AUTO_UPLOAD_SHORT || 'true' }}
           RENDER_ENGINE: 'pixar-ai-video'
         run: node server/run-cloud-daily.js
 

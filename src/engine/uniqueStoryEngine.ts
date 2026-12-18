@@ -1238,7 +1238,7 @@ export function generateUniqueDailyProject(options: UniqueGenerateOptions): Vide
       categoryId: '1',
       categoryLabel: 'Film & Animation',
       language: 'en',
-      madeForKids: true,
+      madeForKids: false,
       privacyStatus: 'private',
       pinnedComment: '',
       thumbnailHeadline: '',

@@ -173,6 +173,10 @@ async function generateViaHfRouter(prompt, seed, hfToken) {
         };
       }
       errs.push(`${model.split('/')[1]} HTTP ${r.status}: ${buf.toString().slice(0, 100)}`);
+      if (r.status === 401 || r.status === 403) {
+        // Fail fast when token lacks Inference Providers permission instead of retrying every model
+        break;
+      }
     } catch (e) {
       errs.push(`${model.split('/')[1]}: ${e.message}`);
     }

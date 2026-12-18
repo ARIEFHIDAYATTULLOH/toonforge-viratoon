@@ -1054,7 +1054,11 @@ function drawSubtitles(
   H: number,
   style: { fontFamily: string; palette: { subtitleBg: string; subtitleText: string; accent2: string; accent3: string } }
 ) {
-  const words = scene.narration.trim().split(/\s+/);
+  const cleanedNarration = scene.narration
+    .replace(/\[(NARRATOR|LEAD|SIDE|HOST|KID|FRIEND)\]\s*:?\s*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = cleanedNarration ? cleanedNarration.split(/\s+/) : [];
   if (words.length === 0) return;
 
   // Chunk into readable ~12-word subtitle pages synchronized with progress

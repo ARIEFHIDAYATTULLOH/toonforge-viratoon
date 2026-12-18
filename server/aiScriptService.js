@@ -12,81 +12,154 @@ function extractJsonBlock(rawText) {
   }
 }
 
+const CHARACTER_NAMES = {
+  'kiki-bunny': 'Bibi the Bunny',
+  'ollie-octopus': 'Ollie the Octopus',
+  'milo-fox': 'Milo the Fox',
+  'pip-robot': 'Pip the Robot',
+  'luna-owl': 'Luna the Owl',
+  'bram-bear': 'Bram the Bear',
+  'zuzu-cat': 'Zuzu the Cat',
+  'sprout-prof': 'Professor Sprout'
+};
+
 function buildPrompt(project) {
   const storyScenes = project.scenes.filter((s) => s.type === 'story');
   const mainBg = storyScenes[0]?.background || 'sunny-meadow-park';
   const leadChar = storyScenes[0]?.leadCharacter || 'kiki-bunny';
   const sideChar = storyScenes[0]?.sideCharacter || 'milo-fox';
-  return `You are a Pixar / Bluey kids animation screenwriter writing ONE SINGLE, COHESIVE, FUNNY, NATURAL 5-minute English cartoon episode for kids & families worldwide.
+  const leadName = CHARACTER_NAMES[leadChar] || 'Bibi';
+  const sideName = CHARACTER_NAMES[sideChar] || 'Ollie';
+  const madeForKids = Boolean(project.seo?.madeForKids);
 
-Episode Title: "${project.title}"
+  const outroRule = madeForKids
+    ? '22 to 32 words warm, joyful closing celebrating the story and inviting families to watch the next episode on ' + project.brand.channelName + ' (DO NOT mention comments or bell if Made for Kids).'
+    : '24 to 34 words energetic, heartfelt closing asking viewers which funny twist they loved most in the comments, and reminding them to Like, Subscribe, and ring the bell on ' + project.brand.channelName + '!';
+
+  return `You are an elite Pixar / Bluey animated comedy screenwriter AND YouTube retention strategist writing ONE SINGLE, ORIGINAL, HIGH-RETENTION 5-minute English animated comedy episode for an international family audience.
+
+Episode Premise: "${project.title}"
 Locked Setting (STAY IN THIS SAME WORLD ALL EPISODE): ${mainBg}
-Locked Cast (KEEP THE SAME 2 FRIENDS ALL EPISODE): ${leadChar} and ${sideChar}
+Locked Cast (KEEP THE SAME 2 FRIENDS ALL EPISODE):
+- [LEAD] = ${leadName}
+- [SIDE] = ${sideName}
+- [NARRATOR] = Warm lively Disney/Pixar storyteller
 Channel Name: ${project.brand.channelName}
 Number of Story Scenes: ${storyScenes.length}
 
-CRITICAL STORY & VOICE RULES:
-1. ONE SINGLE CONTINUOUS STORY ARC from Scene 1 to Scene ${storyScenes.length} (Beginning -> Funny Problem -> Silly Attempts -> Surprising Twist -> Teamwork Resolution -> Warm Happy Ending). NEVER jump to unrelated mini-stories or random new places!
-2. Write NATURAL, WARM, CONVERSATIONAL SPOKEN ENGLISH that sounds wonderful when read aloud by a real human child/storyteller voice! Avoid awkward ALL-CAPS sound spam or choppy robot phrases.
-3. Make it genuinely funny, playful, and heartwarming for kids ages 4–9.
+CRITICAL VIRAL RETENTION & YPP ORIGINALITY RULES:
+1. 0-SECOND COLD-OPEN HOOK (introNarration): NEVER start with a boring "Welcome to our channel!" Start IN MEDIAS RES with an immediate funny curiosity gap or visual shock (e.g. "[NARRATOR] Wait—how did ${leadName} turn a tiny snack into a flying rocket?! [LEAD] Uh-oh, ${sideName}... don't press the red button!").
+2. MULTI-CHARACTER VOICE ACTING: Every single story scene MUST include lively back-and-forth dialogue using exact speaker tags [NARRATOR], [LEAD], and [SIDE] (2 to 3 speaker turns per scene) so the cartoon feels genuinely alive with real character banter!
+3. ONE SINGLE CONTINUOUS STORY ARC: Scene 1 -> Escalating Funny Chaos -> Surprising Plot Twist around middle -> Interactive viewer beat ("Quick, guess what happens before the countdown ends!") -> Clever Teamwork Climax -> Satisfying Punchline Ending.
+4. 100% UNIQUE CHAPTER TITLES: Every chapterTitle must be specific to THIS exact story's plot beats — never generic filler titles.
+5. HIGH-CTR MOBILE TITLE: Make "viralTitle" punchy, emotional, curiosity-driven, and under 65 characters (no spammy filler).
+6. NATURAL SPOKEN ENGLISH: Warm, funny, expressive, zero robotic repetition, zero ALL-CAPS spam in dialogue.
 
 Return ONLY valid JSON matching this exact shape:
 {
-  "viralTitle": "Fun, catchy kids cartoon YouTube title under 85 chars",
-  "subtitle": "Warm playful subtitle under 70 chars",
-  "thumbnailHeadline": "3 to 5 punchy uppercase words",
-  "introNarration": "18 to 26 words warm, natural cheerful intro greeting kids",
-  "outroNarration": "24 to 34 words warm closing reminding kids and parents to Like, Subscribe, and ring the bell",
+  "viralTitle": "Punchy curiosity-driven animated comedy title under 65 chars",
+  "subtitle": "Warm playful 1-line premise under 70 chars",
+  "thumbnailHeadline": "2 to 4 bold uppercase words (max 22 chars, e.g. GIANT MISTAKE?!)",
+  "shortsHook": "3 to 5 bold uppercase words for vertical YouTube Short teaser (e.g. WAIT FOR THE ENDING!!)",
+  "introNarration": "22 to 32 words cold-open hook using [NARRATOR] and [LEAD] tags",
+  "outroNarration": "${outroRule} (use [LEAD] and [NARRATOR] tags)",
   "scenes": [
     {
-      "chapterTitle": "2 to 4 word continuous chapter title",
+      "chapterTitle": "2 to 5 word story-specific chapter title",
       "calloutBadge": "1 to 3 short uppercase words",
-      "narration": "42 to 60 words natural, funny, continuous spoken English storytelling for this scene"
+      "narration": "46 to 64 words lively multi-character script using [NARRATOR], [LEAD], and [SIDE] tags"
     }
   ]
 }
 Make sure "scenes" has exactly ${storyScenes.length} items that connect seamlessly in chronological order.`;
 }
 
-async function callGeminiFree({ apiKey, model = 'gemini-3.5-flash-lite', prompt }) {
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function callGeminiFree({ apiKey, model = 'gemini-3.1-flash-lite', prompt }) {
+  const safeRequested = model && !model.includes('3.5') && !model.includes('2.5-flash-lite') ? model : 'gemini-3.1-flash-lite';
   const candidates = Array.from(
-    new Set([model, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest'])
+    new Set([
+      safeRequested,
+      'gemini-3.1-flash-lite',
+      'gemini-flash-lite-latest',
+      'gemini-3-flash-preview',
+      'gemini-flash-latest'
+    ])
   );
   let lastErr = null;
   for (const m of candidates) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.9,
-            responseMimeType: 'application/json'
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.92,
+              responseMimeType: 'application/json'
+            }
+          }),
+          signal: AbortSignal.timeout(75000)
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          lastErr = new Error(`${m} HTTP ${res.status}: ${errText.slice(0, 120)}`);
+          if (res.status === 503 && attempt === 0) {
+            await sleep(2200);
+            continue;
           }
-        }),
-        signal: AbortSignal.timeout(75000)
-      });
-      if (!res.ok) {
-        const errText = await res.text();
-        lastErr = new Error(`${m} HTTP ${res.status}: ${errText.slice(0, 120)}`);
-        continue;
+          break;
+        }
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const text = parts
+          .filter((p) => !p.thought && typeof p.text === 'string')
+          .map((p) => p.text)
+          .join('\n');
+        const json = extractJsonBlock(text);
+        if (json) return { json, usedModel: m };
+        lastErr = new Error(`${m} returned invalid JSON`);
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (attempt === 0) await sleep(1500);
       }
-      const data = await res.json();
-      const parts = data?.candidates?.[0]?.content?.parts || [];
-      const text = parts
-        .filter((p) => !p.thought && typeof p.text === 'string')
-        .map((p) => p.text)
-        .join('\n');
-      const json = extractJsonBlock(text);
-      if (json) return { json, usedModel: m };
-      lastErr = new Error(`${m} returned invalid JSON`);
-    } catch (e) {
-      lastErr = e;
     }
   }
   throw lastErr || new Error('Gemini Free models temporarily busy');
+}
+
+async function callGroqFree({ apiKey, prompt }) {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey.trim()}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      temperature: 0.9,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: 'You are an elite Pixar animated comedy writer. Return strict valid JSON only.' },
+        { role: 'user', content: prompt }
+      ]
+    }),
+    signal: AbortSignal.timeout(45000)
+  });
+  if (!res.ok) {
+    throw new Error(`Groq HTTP ${res.status}: ${(await res.text()).slice(0, 120)}`);
+  }
+  const data = await res.json();
+  const content = data?.choices?.[0]?.message?.content || '';
+  const json = extractJsonBlock(content);
+  if (!json) throw new Error('Groq returned invalid JSON');
+  return { json, usedModel: 'llama-3.3-70b-versatile' };
 }
 
 async function callOllamaLocal({ baseUrl = 'http://localhost:11434', model = 'llama3.2', prompt }) {
@@ -118,7 +191,8 @@ export async function enhanceProjectWithFreeAI({
   project,
   aiProvider = 'offline',
   geminiApiKey = '',
-  geminiModel = 'gemini-3.5-flash-lite',
+  geminiModel = 'gemini-3.1-flash-lite',
+  groqApiKey = '',
   ollamaUrl = 'http://localhost:11434',
   ollamaModel = 'llama3.2',
   generateYouTubeSEO
@@ -133,12 +207,27 @@ export async function enhanceProjectWithFreeAI({
 
   try {
     if (aiProvider === 'gemini-free') {
-      if (!geminiApiKey || !geminiApiKey.trim()) {
+      if (geminiApiKey && geminiApiKey.trim()) {
+        try {
+          const gRes = await callGeminiFree({ apiKey: geminiApiKey.trim(), model: geminiModel, prompt });
+          parsed = gRes.json;
+          sourceLabel = `Gemini Free AI (${gRes.usedModel})`;
+        } catch (gemErr) {
+          if (groqApiKey && groqApiKey.trim()) {
+            const qRes = await callGroqFree({ apiKey: groqApiKey.trim(), prompt });
+            parsed = qRes.json;
+            sourceLabel = `Groq Free AI (${qRes.usedModel})`;
+          } else {
+            throw gemErr;
+          }
+        }
+      } else if (groqApiKey && groqApiKey.trim()) {
+        const qRes = await callGroqFree({ apiKey: groqApiKey.trim(), prompt });
+        parsed = qRes.json;
+        sourceLabel = `Groq Free AI (${qRes.usedModel})`;
+      } else {
         throw new Error('Gemini Free API Key is empty');
       }
-      const gRes = await callGeminiFree({ apiKey: geminiApiKey.trim(), model: geminiModel, prompt });
-      parsed = gRes.json;
-      sourceLabel = `Gemini Free AI (${gRes.usedModel})`;
     } else if (aiProvider === 'ollama') {
       parsed = await callOllamaLocal({ baseUrl: ollamaUrl, model: ollamaModel, prompt });
       sourceLabel = `Ollama Local AI (${ollamaModel})`;
@@ -169,7 +258,7 @@ export async function enhanceProjectWithFreeAI({
       if (aiScene && typeof aiScene.narration === 'string' && aiScene.narration.trim()) {
         return {
           ...scene,
-          chapterTitle: (aiScene.chapterTitle || scene.chapterTitle).slice(0, 42),
+          chapterTitle: (aiScene.chapterTitle || scene.chapterTitle).slice(0, 44),
           calloutBadge: (aiScene.calloutBadge || scene.calloutBadge || '').toUpperCase().slice(0, 26),
           narration: aiScene.narration.trim()
         };
@@ -182,13 +271,21 @@ export async function enhanceProjectWithFreeAI({
     ...project,
     title: typeof parsed.viralTitle === 'string' && parsed.viralTitle.trim() ? parsed.viralTitle.trim() : project.title,
     subtitle: typeof parsed.subtitle === 'string' && parsed.subtitle.trim() ? parsed.subtitle.trim() : project.subtitle,
+    shortsHook:
+      typeof parsed.shortsHook === 'string' && parsed.shortsHook.trim()
+        ? parsed.shortsHook.trim().toUpperCase().slice(0, 34)
+        : 'WAIT FOR THE ENDING!!',
     scenes: updatedScenes
   };
 
   if (typeof generateYouTubeSEO === 'function') {
+    const prevMadeForKids = project.seo?.madeForKids;
     nextProject.seo = generateYouTubeSEO(nextProject);
+    if (typeof prevMadeForKids === 'boolean') {
+      nextProject.seo.madeForKids = prevMadeForKids;
+    }
     if (typeof parsed.thumbnailHeadline === 'string' && parsed.thumbnailHeadline.trim()) {
-      nextProject.seo.thumbnailHeadline = parsed.thumbnailHeadline.trim().toUpperCase();
+      nextProject.seo.thumbnailHeadline = parsed.thumbnailHeadline.trim().toUpperCase().slice(0, 26);
     }
   }
 
