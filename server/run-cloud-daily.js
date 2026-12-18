@@ -173,6 +173,9 @@ async function main() {
         console.log('[CloudDaily] Building 9:16 Viral YouTube Short teaser to drive subscribers to the full episode...');
         const shortPack = await generateViralShortTeaser({
           masterVideoPath: rendered.videoPath,
+          cleanShots: rendered.cleanShots || [],
+          mixedAudioPath: rendered.mixedAudioPath || '',
+          masterSrtPath: rendered.srtPath || '',
           project,
           workDir: rendered.renderDir,
           fullVideoUrl: ytResult.youtubeUrl,
@@ -182,7 +185,7 @@ async function main() {
         shortYtResult = await uploadVideoToYouTube({
           videoPath: shortPack.shortVideoPath,
           thumbnailPath: null,
-          srtPath: null,
+          srtPath: shortPack.shortSrtPath || null,
           metadata: shortPack.shortMetadata
         });
         console.log(`[CloudDaily] UPLOADED VIRAL YOUTUBE SHORT! Watch: ${shortYtResult.youtubeUrl}`);

@@ -69,45 +69,71 @@ const SHOT_FRAMING = [
   'joyful medium two-shot'
 ];
 
-export function buildPixarScenePrompt(scene, project, sceneIndex = 0) {
-  // LOCKED EPISODE CONSISTENCY: Same Character Bible, Same Setting Bible, Same Lighting & Color Palette across ALL scenes!
+const SHORT_CHARACTER_BIBLE = {
+  'kiki-bunny': 'cute fluffy white bunny toddler in blue denim overalls and tiny round glasses',
+  'ollie-octopus': 'cute glossy purple baby octopus with big sparkling eyes',
+  'milo-fox': 'cute fluffy orange baby fox in a teal vest',
+  'pip-robot': 'cute round teal baby robot with glowing cyan eyes',
+  'bram-bear': 'cute fluffy brown teddy bear in a tiny blue cap',
+  'zuzu-cat': 'cute sleek navy cartoon kitten with bright orange collar',
+  'luna-owl': 'cute round lavender baby owl with huge golden eyes',
+  'sprout-prof': 'cute cartoon kid with leafy green hair and round glasses'
+};
+
+export function buildPixarScenePrompt(scene, project, sceneIndex = 0, subShotIndex = 0) {
+  // LOCKED EPISODE CONSISTENCY + FRONT-LOADED STORY SUBJECTS (under 65 words so FLUX CLIP NEVER truncates!)
   const episodeLead = project?.scenes?.[1]?.leadCharacter || scene.leadCharacter || 'kiki-bunny';
   const episodeSide = project?.scenes?.[1]?.sideCharacter || scene.sideCharacter;
   const episodeBg = project?.scenes?.[1]?.background || scene.background || 'sunny-meadow-park';
 
-  const leadDesc = CHARACTER_BIBLE[episodeLead] || CHARACTER_BIBLE['kiki-bunny'];
+  const leadShort = SHORT_CHARACTER_BIBLE[episodeLead] || SHORT_CHARACTER_BIBLE['kiki-bunny'];
   const hasSide = Boolean(episodeSide && episodeSide !== episodeLead);
-  const sideDesc = hasSide ? CHARACTER_BIBLE[episodeSide] : '';
+  const sideShort = hasSide ? SHORT_CHARACTER_BIBLE[episodeSide] : '';
+  const castAnchor = hasSide ? `${leadShort} and ${sideShort}` : leadShort;
   const bgDesc = BG_PROMPTS[episodeBg] || BG_PROMPTS['sunny-meadow-park'];
   const actKey = scene.action || (episodeBg === 'deep-ocean' ? 'swim-ocean' : 'play-ball');
   const actDesc = ACTION_PROMPTS[actKey] || ACTION_PROMPTS['play-ball'];
-  const framing = SHOT_FRAMING[sceneIndex % SHOT_FRAMING.length];
 
-  const consistencyAnchor =
-    'Consistent 3D Pixar animated short film frame, identical character proportions and outfit across shots, soft realistic 3D fur and subsurface scattering, warm consistent afternoon sunlight, creamy 35mm shallow depth of field bokeh, NO TEXT, NO WORDS, NO LETTERS, NO WATERMARK';
+  const shotFraming =
+    subShotIndex === 1
+      ? ['expressive close-up reaction shot', 'dramatic low-angle comedy shot', 'dynamic over-the-shoulder close-up'][sceneIndex % 3]
+      : SHOT_FRAMING[sceneIndex % SHOT_FRAMING.length];
+
+  const customVisual = Array.isArray(scene.visualShots) && scene.visualShots[subShotIndex]
+    ? String(scene.visualShots[subShotIndex]).replace(/[^a-zA-Z0-9\s,.'-]/g, '').trim()
+    : '';
+
+  const styleSuffix =
+    '3D Pixar Disney animated movie frame, expressive faces, soft fur, warm volumetric sunlight, creamy bokeh, vibrant colors, NO TEXT, NO WORDS, NO WATERMARK';
+
+  if (customVisual.length > 10) {
+    return {
+      imagePrompt: `${shotFraming}, ${customVisual}, featuring ${castAnchor}, ${styleSuffix}`,
+      motionPrompt: `Smooth fluid 3D Pixar animation: ${customVisual}, lifelike expressions, natural camera movement`
+    };
+  }
 
   if (scene.type === 'intro') {
+    const titleCue = String(project?.title || '').replace(/[^a-zA-Z0-9\s,'-]/g, '').trim();
     return {
-      imagePrompt: `${consistencyAnchor}, welcoming medium shot, ${leadDesc}${hasSide ? ` standing happily beside ${sideDesc}` : ''}, smiling brightly and waving hello at camera, in ${bgDesc}`,
-      motionPrompt: `Smooth natural 3D Pixar animation: the cute character smiles warmly and waves hello at the camera, blinking naturally with softly bouncing ears in warm sunlight, gentle camera push-in`
+      imagePrompt: `Wide cinematic 3D Pixar opening shot of ${titleCue}, featuring ${castAnchor} looking excited and surprised in ${bgDesc}, ${styleSuffix}`,
+      motionPrompt: `Smooth natural 3D Pixar animation: characters look excited with lively blinking eyes in warm sunlight, gentle camera push-in`
     };
   }
 
   if (scene.type === 'outro') {
     return {
-      imagePrompt: `${consistencyAnchor}, heartwarming celebration shot, ${leadDesc}${hasSide ? ` happily hugging and waving goodbye with ${sideDesc}` : ' waving goodbye joyfully'}, golden sparkles drifting gently in ${bgDesc}`,
-      motionPrompt: `Smooth natural 3D Pixar animation: the happy friends wave goodbye joyfully with big smiles while warm golden sparkles drift gently across the sunlit scene`
+      imagePrompt: `Heartwarming 3D Pixar finale celebration shot, ${castAnchor} hugging and waving happily with golden sparkles in ${bgDesc}, ${styleSuffix}`,
+      motionPrompt: `Smooth natural 3D Pixar animation: happy friends wave goodbye joyfully while golden sparkles drift gently`
     };
   }
 
-  // Extract a clean visual beat from the scene's chapter + narration so every shot follows the EXACT same ongoing story!
-  const beatCue = `${scene.chapterTitle || ''}. ${(scene.narration || '').slice(0, 120)}`
-    .replace(/[^a-zA-Z0-9\s,.'-]/g, '')
-    .trim();
-
+  // Fallback without AI visualShots: still put concrete episode premise & beat FIRST before background!
+  const premise = String(project?.title || '').replace(/[^a-zA-Z0-9\s,'-]/g, '').trim();
+  const chapter = String(scene.chapterTitle || '').replace(/[^a-zA-Z0-9\s,'-]/g, '').trim();
   return {
-    imagePrompt: `${consistencyAnchor}, ${framing}, ${leadDesc}${hasSide ? ` together with ${sideDesc}` : ''}, ${actDesc}, story moment: ${beatCue}, set in the exact same ${bgDesc}`,
-    motionPrompt: `Smooth fluid 3D Pixar Disney animation: natural lifelike character movement, ${actDesc}, expressive blinking eyes and laughing faces, gentle natural camera motion`
+    imagePrompt: `${shotFraming} of ${premise} (${chapter}), ${castAnchor} ${actDesc}, set in ${bgDesc}, ${styleSuffix}`,
+    motionPrompt: `Smooth fluid 3D Pixar animation: natural lifelike character movement, ${actDesc}, laughing expressive faces, gentle camera motion`
   };
 }
 
@@ -468,18 +494,19 @@ export async function generatePixarAssetsForScene({
   scene,
   project,
   sceneIndex = 0,
+  subShotIndex = 0,
   seed = 42,
   enableAiVideo = true,
   hfToken = '',
   geminiApiKey = '',
   forceRefresh = false
 }) {
-  const { imagePrompt, motionPrompt } = buildPixarScenePrompt(scene, project, sceneIndex);
+  const { imagePrompt, motionPrompt } = buildPixarScenePrompt(scene, project, sceneIndex, subShotIndex);
   // Lock base seed per episode so FLUX keeps lighting, color grading, and character style consistent!
-  const episodeSeed = project?.musicSeed ? project.musicSeed % 999999 : seed % 999999;
+  const episodeSeed = (project?.musicSeed ? project.musicSeed % 999999 : seed % 999999) + subShotIndex * 19;
   const hashKey = crypto
     .createHash('md5')
-    .update(`${imagePrompt}|${episodeSeed}`)
+    .update(`${imagePrompt}|${episodeSeed}|shot${subShotIndex}`)
     .digest('hex')
     .slice(0, 14);
 

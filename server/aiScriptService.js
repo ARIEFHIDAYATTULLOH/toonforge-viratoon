@@ -61,17 +61,21 @@ Return ONLY valid JSON matching this exact shape:
   "subtitle": "Warm playful 1-line premise under 70 chars",
   "thumbnailHeadline": "2 to 4 bold uppercase words (max 22 chars, e.g. GIANT MISTAKE?!)",
   "shortsHook": "3 to 5 bold uppercase words for vertical YouTube Short teaser (e.g. WAIT FOR THE ENDING!!)",
+  "introVisual": "18 to 26 vivid visual words describing the opening 3D Pixar shot showing the EXACT main characters AND the key story subject (e.g. giant green T-Rex, giant pancake, etc.)",
+  "outroVisual": "18 to 26 vivid visual words describing the happy 3D Pixar celebration shot of the main characters together at the end",
   "introNarration": "22 to 32 words cold-open hook using [NARRATOR] and [LEAD] tags",
   "outroNarration": "${outroRule} (use [LEAD] and [NARRATOR] tags)",
   "scenes": [
     {
       "chapterTitle": "2 to 5 word story-specific chapter title",
       "calloutBadge": "1 to 3 short uppercase words",
+      "visualShotA": "18 to 26 vivid visual words for the FIRST camera shot of this scene showing the exact story subjects, characters, and funny action happening right now",
+      "visualShotB": "18 to 26 vivid visual words for a SECOND contrasting close-up or reaction camera shot of this exact same scene showing the funniest punchline or character reaction",
       "narration": "46 to 64 words lively multi-character script using [NARRATOR], [LEAD], and [SIDE] tags"
     }
   ]
 }
-Make sure "scenes" has exactly ${storyScenes.length} items that connect seamlessly in chronological order.`;
+Make sure "scenes" has exactly ${storyScenes.length} items that connect seamlessly in chronological order, and EVERY visualShotA / visualShotB explicitly names the concrete visual objects from that scene (e.g., giant green T-Rex, giant rainbow bubbles, flying pancake, etc.) — NO text or words inside images.`;
 }
 
 function sleep(ms) {
@@ -243,24 +247,48 @@ export async function enhanceProjectWithFreeAI({
     return { project, scriptSource: 'Offline Multi-Plot Engine (AI JSON fallback)' };
   }
 
-  // Merge freshly AI-written script cleanly onto the project's scenes
+  // Merge freshly AI-written script + story-accurate visual shot prompts cleanly onto the project's scenes
   let storyIdx = 0;
   const updatedScenes = project.scenes.map((scene) => {
-    if (scene.type === 'intro' && typeof parsed.introNarration === 'string' && parsed.introNarration.trim()) {
-      return { ...scene, narration: parsed.introNarration.trim() };
+    if (scene.type === 'intro') {
+      return {
+        ...scene,
+        narration:
+          typeof parsed.introNarration === 'string' && parsed.introNarration.trim()
+            ? parsed.introNarration.trim()
+            : scene.narration,
+        visualShots:
+          typeof parsed.introVisual === 'string' && parsed.introVisual.trim()
+            ? [parsed.introVisual.trim()]
+            : scene.visualShots
+      };
     }
-    if (scene.type === 'outro' && typeof parsed.outroNarration === 'string' && parsed.outroNarration.trim()) {
-      return { ...scene, narration: parsed.outroNarration.trim() };
+    if (scene.type === 'outro') {
+      return {
+        ...scene,
+        narration:
+          typeof parsed.outroNarration === 'string' && parsed.outroNarration.trim()
+            ? parsed.outroNarration.trim()
+            : scene.narration,
+        visualShots:
+          typeof parsed.outroVisual === 'string' && parsed.outroVisual.trim()
+            ? [parsed.outroVisual.trim()]
+            : scene.visualShots
+      };
     }
     if (scene.type === 'story') {
       const aiScene = parsed.scenes[storyIdx];
       storyIdx++;
       if (aiScene && typeof aiScene.narration === 'string' && aiScene.narration.trim()) {
+        const shots = [aiScene.visualShotA, aiScene.visualShotB]
+          .filter((v) => typeof v === 'string' && v.trim().length > 8)
+          .map((v) => v.trim());
         return {
           ...scene,
           chapterTitle: (aiScene.chapterTitle || scene.chapterTitle).slice(0, 44),
           calloutBadge: (aiScene.calloutBadge || scene.calloutBadge || '').toUpperCase().slice(0, 26),
-          narration: aiScene.narration.trim()
+          narration: aiScene.narration.trim(),
+          visualShots: shots.length > 0 ? shots : scene.visualShots
         };
       }
     }

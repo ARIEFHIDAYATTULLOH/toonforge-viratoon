@@ -106,53 +106,103 @@ export async function renderPixarCinemaMaster({
     }
   }
 
-  // 1. Generate or reuse REAL 3D Pixar CGI visuals across 6-provider free pool (NEVER breaks consistency with 2D!)
+  // 1. Expand long story scenes into 2 distinct camera shots (Shot A: Action + Shot B: Close-Up Reaction)
+  // so viewers get ~16-18 dynamic 3D Pixar visual cuts across 5 minutes (never staring at 1 image for 35s!)
+  const visualShotsPlan = [];
+  for (let i = 0; i < activeScenes.length; i++) {
+    const sc = activeScenes[i];
+    if (sc.type === 'story' && sc.duration >= 18) {
+      const halfA = +(sc.duration * 0.52).toFixed(3);
+      const halfB = +(sc.duration - halfA).toFixed(3);
+      visualShotsPlan.push({
+        sceneIndex: i,
+        subShotIndex: 0,
+        scene: sc,
+        startTime: sc.startTime,
+        duration: halfA
+      });
+      visualShotsPlan.push({
+        sceneIndex: i,
+        subShotIndex: 1,
+        scene: sc,
+        startTime: +(sc.startTime + halfA).toFixed(3),
+        duration: halfB
+      });
+    } else {
+      visualShotsPlan.push({
+        sceneIndex: i,
+        subShotIndex: 0,
+        scene: sc,
+        startTime: sc.startTime,
+        duration: sc.duration
+      });
+    }
+  }
+
+  // Generate or reuse REAL 3D Pixar CGI visuals across our free pool (NEVER breaks consistency with 2D!)
   const resolvedAssets = [];
   let aiVideoClipsCount = 0;
   let aiImageClipsCount = 0;
+  let poolConsecutiveFailures = 0;
 
-  for (let i = 0; i < activeScenes.length; i++) {
-    const sc = activeScenes[i];
+  for (let sIdx = 0; sIdx < visualShotsPlan.length; sIdx++) {
+    const shot = visualShotsPlan[sIdx];
+    const sc = shot.scene;
     onProgress?.({
       stage: 'ai-visuals',
-      percent: 5 + Math.round((i / activeScenes.length) * 45),
-      message: `Generating real 3D Pixar CGI${enableAiVideo ? ' + fluid AI motion' : ''} (${i + 1}/${activeScenes.length}): ${sc.chapterTitle}`
+      percent: 5 + Math.round((sIdx / visualShotsPlan.length) * 45),
+      message: `Generating 3D Pixar CGI shot (${sIdx + 1}/${visualShotsPlan.length}): ${sc.chapterTitle}${shot.subShotIndex ? ' (Reaction Cut)' : ''}`
     });
 
-    let imgPath = resolveLocalAssetPath(sc.aiImageUrl);
-    let vidPath = resolveLocalAssetPath(sc.aiVideoUrl);
+    let imgPath = shot.subShotIndex === 0 ? resolveLocalAssetPath(sc.aiImageUrl) : null;
+    let vidPath = shot.subShotIndex === 0 ? resolveLocalAssetPath(sc.aiVideoUrl) : null;
 
-    if (!imgPath || (enableAiVideo && !vidPath)) {
+    // Only attempt slow AI video on primary shot A when enabled; shot B uses blazing-fast 3D Pixar FLUX + 2.5D camera cut
+    const wantVideoForShot = enableAiVideo && shot.subShotIndex === 0;
+
+    if ((!imgPath || (wantVideoForShot && !vidPath)) && poolConsecutiveFailures < 3) {
       try {
         const gen = await generatePixarAssetsForScene({
           scene: sc,
           project,
-          sceneIndex: i,
+          sceneIndex: shot.sceneIndex,
+          subShotIndex: shot.subShotIndex,
           seed: project.musicSeed || 100,
-          enableAiVideo,
+          enableAiVideo: wantVideoForShot,
           hfToken,
           geminiApiKey
         });
         imgPath = gen.imagePath;
         vidPath = gen.videoPath;
+        poolConsecutiveFailures = 0;
       } catch (err) {
-        console.warn(`[PixarComposer] Scene ${i + 1} AI pool note: ${err.message}`);
+        poolConsecutiveFailures++;
+        console.warn(`[PixarComposer] Shot ${sIdx + 1} AI pool note: ${err.message}`);
       }
     }
 
     if (vidPath) aiVideoClipsCount++;
     if (imgPath) aiImageClipsCount++;
-    resolvedAssets.push({ imgPath, vidPath });
+    resolvedAssets.push({
+      imgPath,
+      vidPath,
+      sceneIndex: shot.sceneIndex,
+      subShotIndex: shot.subShotIndex,
+      startTime: shot.startTime,
+      duration: shot.duration,
+      chapterTitle: sc.chapterTitle,
+      sceneType: sc.type
+    });
   }
 
-  // CONSISTENCY GUARANTEE: If any scene hit free public quota, reuse an existing real 3D Pixar shot from THIS episode
+  // CONSISTENCY GUARANTEE: If any shot hit free public quota, reuse an existing real 3D Pixar shot from THIS episode
   // with fresh camera framing (NEVER drop abruptly into flat 2D vector drawings mid-video!).
   const goodAssets = resolvedAssets.filter((a) => a.vidPath || a.imgPath);
   if (goodAssets.length > 0) {
     for (let i = 0; i < resolvedAssets.length; i++) {
       if (!resolvedAssets[i].imgPath && !resolvedAssets[i].vidPath) {
         const donor = goodAssets[i % goodAssets.length];
-        resolvedAssets[i] = { imgPath: donor.imgPath, vidPath: donor.vidPath, reused: true };
+        resolvedAssets[i] = { ...resolvedAssets[i], imgPath: donor.imgPath, vidPath: donor.vidPath, reused: true };
       }
     }
   }
@@ -223,36 +273,39 @@ export async function renderPixarCinemaMaster({
     totalDurationSec: totalDuration
   });
 
-  // 4. Composite Each Scene's Real 3D Pixar Video/Image + Crisp Transparent Overlay (Logo, Title, Subtitles, Outro!)
+  // 4. Composite Each 3D Pixar Shot + Crisp Transparent Overlay (Logo, Title, Outro!)
   const segmentPaths = [];
   const overlayCanvas = createCanvas(width, height);
   const overlayCtx = overlayCanvas.getContext('2d');
 
-  for (let i = 0; i < activeScenes.length; i++) {
-    const sc = activeScenes[i];
+  for (let i = 0; i < visualShotsPlan.length; i++) {
+    const shot = visualShotsPlan[i];
+    const sc = shot.scene;
     const asset = resolvedAssets[i];
     const segOut = path.join(segDir, `seg_${String(i).padStart(3, '0')}.mp4`);
     const overlayPng = path.join(segDir, `ov_${String(i).padStart(3, '0')}.png`);
 
     onProgress?.({
       stage: 'compositing',
-      percent: 78 + Math.round((i / activeScenes.length) * 18),
-      message: `Compositing Pixar 3D cinema shot ${i + 1}/${activeScenes.length}: ${sc.chapterTitle}`
+      percent: 78 + Math.round((i / visualShotsPlan.length) * 18),
+      message: `Compositing Pixar 3D shot ${i + 1}/${visualShotsPlan.length}: ${sc.chapterTitle}${shot.subShotIndex ? ' (Cut 2)' : ''}`
     });
 
     // Render crisp transparent PNG overlay (Top-Left Logo + Intro Title / Pop-up Word / Outro CTA!)
-    // Subtitles are skipped here because FFmpeg burns LIVE TIME-SYNCED .SRT subtitles across the entire 5-minute video!
-    const sampleTime = sc.startTime + Math.min(2.0, sc.duration * 0.45);
+    // On Shot B (subShotIndex === 1), sample later in the scene so chapter pill has exited cleanly!
+    const sampleTime =
+      shot.subShotIndex === 1
+        ? shot.startTime + Math.min(4.0, shot.duration * 0.5)
+        : shot.startTime + Math.min(2.0, shot.duration * 0.45);
     engine.renderTransparentOverlayAtTime(overlayCtx, project, sampleTime, width, height, logoImg, {
       skipSubtitles: true
     });
     fs.writeFileSync(overlayPng, overlayCanvas.toBuffer('image/png'));
 
-    const durStr = sc.duration.toFixed(3);
+    const durStr = shot.duration.toFixed(3);
 
     if (asset?.vidPath && fs.existsSync(asset.vidPath)) {
       // REAL FLUID WAN 2.2 / LTX-VIDEO 3D PIXAR CLIP!
-      // Create smooth seamless ping-pong boomerang loop to match exact scene duration cleanly + crisp overlay!
       const pingPongPath = path.join(segDir, `pp_${String(i).padStart(3, '0')}.mp4`);
       await runFfmpeg([
         '-y',
@@ -282,7 +335,7 @@ export async function renderPixarCinemaMaster({
         '-i',
         overlayPng,
         '-filter_complex',
-        `[0:v][1:v]overlay=0:0:shortest=0,fade=t=in:st=0:d=0.35,fade=t=out:st=${Math.max(0, sc.duration - 0.35).toFixed(2)}:d=0.35[out]`,
+        `[0:v][1:v]overlay=0:0:shortest=0,fade=t=in:st=0:d=0.3,fade=t=out:st=${Math.max(0, shot.duration - 0.3).toFixed(2)}:d=0.3[out]`,
         '-map',
         '[out]',
         '-t',
@@ -300,20 +353,19 @@ export async function renderPixarCinemaMaster({
         segOut
       ]);
     } else if (asset?.imgPath && fs.existsSync(asset.imgPath)) {
-      // REAL FLUX / SDXL 3D PIXAR CGI STILL with buttery smooth 2.5D Ken Burns zoom & pan!
-      // CRITICAL: Do NOT pass `-loop 1` before `-i asset.imgPath` — zoompan generates `d=frames` moving frames from 1 input image!
-      const frames = Math.max(24, Math.ceil(sc.duration * fps));
+      // REAL FLUX / SDXL 3D PIXAR CGI STILL with lively 2.5D Ken Burns cinema motion!
+      const frames = Math.max(24, Math.ceil(shot.duration * fps));
       const zoomExpr =
         i % 2 === 0
-          ? `min(zoom+0.0006,1.22)`
-          : `if(eq(on,1),1.22,max(1.0,zoom-0.0006))`;
+          ? `min(zoom+0.0009,1.24)`
+          : `if(eq(on,1),1.24,max(1.0,zoom-0.0009))`;
       const xExpr =
         i % 3 === 0
-          ? `iw/2-(iw/zoom/2)+sin(on/36)*48`
+          ? `iw/2-(iw/zoom/2)+sin(on/28)*56`
           : i % 3 === 1
-            ? `iw/2-(iw/zoom/2)-sin(on/32)*48`
-            : `iw/2-(iw/zoom/2)+cos(on/40)*36`;
-      const yExpr = `ih/2-(ih/zoom/2)+sin(on/50)*18`;
+            ? `iw/2-(iw/zoom/2)-sin(on/26)*56`
+            : `iw/2-(iw/zoom/2)+cos(on/32)*44`;
+      const yExpr = `ih/2-(ih/zoom/2)+sin(on/38)*22`;
 
       await runFfmpeg([
         '-y',
@@ -322,7 +374,7 @@ export async function renderPixarCinemaMaster({
         '-i',
         overlayPng,
         '-filter_complex',
-        `[0:v]scale=${width * 2}:${height * 2}:flags=lanczos:force_original_aspect_ratio=increase,crop=${width * 2}:${height * 2},zoompan=z='${zoomExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=${width}x${height}:fps=${fps},setsar=1[bg];[bg][1:v]overlay=0:0,fade=t=in:st=0:d=0.35,fade=t=out:st=${Math.max(0, sc.duration - 0.35).toFixed(2)}:d=0.35[out]`,
+        `[0:v]scale=${width * 2}:${height * 2}:flags=lanczos:force_original_aspect_ratio=increase,crop=${width * 2}:${height * 2},zoompan=z='${zoomExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=${width}x${height}:fps=${fps},setsar=1[bg];[bg][1:v]overlay=0:0,fade=t=in:st=0:d=0.3,fade=t=out:st=${Math.max(0, shot.duration - 0.3).toFixed(2)}:d=0.3[out]`,
         '-map',
         '[out]',
         '-t',
@@ -339,7 +391,7 @@ export async function renderPixarCinemaMaster({
       ]);
     } else {
       // NEVER render a frozen 1-frame PNG! Render FULL 24fps living animated cartoon frames directly into FFmpeg!
-      const segFrames = Math.max(24, Math.ceil(sc.duration * fps));
+      const segFrames = Math.max(24, Math.ceil(shot.duration * fps));
       const animCanvas = createCanvas(width, height);
       const animCtx = animCanvas.getContext('2d');
       let ffErr = '';
@@ -382,7 +434,7 @@ export async function renderPixarCinemaMaster({
 
       const subDisabledProject = { ...project, brand: { ...project.brand, showSubtitles: false } };
       for (let f = 0; f < segFrames; f++) {
-        const gt = sc.startTime + f / fps;
+        const gt = shot.startTime + f / fps;
         engine.renderFrameAtTime(animCtx, subDisabledProject, gt, width, height, logoImg);
         const buf = animCanvas.toBuffer('image/jpeg', 84);
         const ok = ffProc.stdin.write(buf);
@@ -478,8 +530,10 @@ export async function renderPixarCinemaMaster({
     videoPath: outMp4,
     thumbnailPath: thumbPath,
     srtPath,
+    mixedAudioPath,
+    cleanShots: resolvedAssets,
     sizeMb,
-    usedEngine: `${usedEngine} • ${aiImageClipsCount}/${activeScenes.length} Pixar 3D AI Shots (${aiVideoClipsCount} Motion Video)`,
+    usedEngine: `${usedEngine} • ${aiImageClipsCount}/${visualShotsPlan.length} Pixar 3D AI Shots (${aiVideoClipsCount} Motion Video)`,
     videoUrl: `/outputs/${renderId}/video.mp4`,
     thumbnailUrl: `/outputs/${renderId}/thumbnail.png`,
     srtUrl: `/outputs/${renderId}/subtitles.srt`,

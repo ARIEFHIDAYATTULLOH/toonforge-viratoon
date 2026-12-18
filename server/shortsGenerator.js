@@ -25,7 +25,7 @@ function ensureFont() {
   }
 }
 
-function runFfmpeg(args, timeoutMs = 120000) {
+function runFfmpeg(args, timeoutMs = 150000) {
   return new Promise((resolve, reject) => {
     const child = spawn('ffmpeg', args, { windowsHide: true });
     let stderr = '';
@@ -43,7 +43,7 @@ function runFfmpeg(args, timeoutMs = 120000) {
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code === 0) resolve();
-      else reject(new Error(`FFmpeg Shorts exited ${code}: ${stderr.slice(-400)}`));
+      else reject(new Error(`FFmpeg Shorts exited ${code}: ${stderr.slice(-450)}`));
     });
   });
 }
@@ -65,6 +65,97 @@ function wrapLines(ctx, text, maxWidth) {
   return lines;
 }
 
+// Auto-shrinks font size until text fits cleanly inside maxWidth (NEVER overflows card border!)
+function setFitFont(ctx, text, weight, maxPx, minPx, maxWidth, fontFamily) {
+  for (let size = maxPx; size >= minPx; size -= 2) {
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    if (ctx.measureText(text).width <= maxWidth) return size;
+  }
+  ctx.font = `${weight} ${minPx}px ${fontFamily}`;
+  return minPx;
+}
+
+function parseSrtTimeToSec(t) {
+  const m = String(t).trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+  if (!m) return 0;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+}
+
+function formatSecToSrt(sec) {
+  const msTotal = Math.max(0, Math.round(sec * 1000));
+  const h = Math.floor(msTotal / 3600000);
+  const m = Math.floor((msTotal % 3600000) / 60000);
+  const s = Math.floor((msTotal % 60000) / 1000);
+  const ms = msTotal % 1000;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+
+function formatSecToAss(sec) {
+  const csTotal = Math.max(0, Math.round(sec * 100));
+  const h = Math.floor(csTotal / 360000);
+  const m = Math.floor((csTotal % 360000) / 6000);
+  const s = Math.floor((csTotal % 6000) / 100);
+  const cs = csTotal % 100;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+}
+
+// Slice [startSec, startSec + clipDuration] from the master episode .srt into BOTH:
+// 1) short_subtitles.srt (for YouTube official CC upload so auto-captions never mistranscribe!)
+// 2) short_subtitles.ass (with explicit PlayResX=1080, PlayResY=1920 for pixel-exact mobile-safe burned captions!)
+function sliceSubtitlesForShort(masterSrtPath, outShortSrtPath, outShortAssPath, startSec, clipDuration) {
+  if (!masterSrtPath || !fs.existsSync(masterSrtPath)) return { shortSrtPath: null, shortAssPath: null };
+  const raw = fs.readFileSync(masterSrtPath, 'utf-8');
+  const blocks = raw.split(/\r?\n\r?\n+/);
+  const endSec = startSec + clipDuration;
+  const srtOut = [];
+  const assEvents = [];
+  let idx = 1;
+
+  for (const b of blocks) {
+    const lines = b.trim().split(/\r?\n/);
+    if (lines.length < 3) continue;
+    const times = lines[1].split('-->');
+    if (times.length !== 2) continue;
+    const s = parseSrtTimeToSec(times[0]);
+    const e = parseSrtTimeToSec(times[1]);
+    if (e <= startSec + 0.1 || s >= endSec - 0.1) continue;
+
+    const ns = Math.max(0, s - startSec);
+    const ne = Math.min(clipDuration, e - startSec);
+    if (ne - ns < 0.25) continue;
+
+    const text = lines.slice(2).join(' ').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    srtOut.push(`${idx}\n${formatSecToSrt(ns)} --> ${formatSecToSrt(ne)}\n${text}\n`);
+    const safeAss = text.replace(/[{}]/g, '').replace(/\r?\n/g, ' ');
+    assEvents.push(`Dialogue: 0,${formatSecToAss(ns)},${formatSecToAss(ne)},ShortsCap,,0,0,0,,${safeAss}`);
+    idx++;
+  }
+
+  if (srtOut.length === 0) return { shortSrtPath: null, shortAssPath: null };
+  fs.writeFileSync(outShortSrtPath, srtOut.join('\n'), 'utf-8');
+
+  // Pixel-exact 1080x1920 ASS styling:
+  // MarginL=54, MarginR=230 -> clears right-side YouTube Mobile Like/Share icons completely!
+  // MarginV=610 -> sits cleanly ABOVE the CTA box (y=1345) at y≈1180..1310!
+  const assDoc = `[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: ShortsCap,Arial,44,&H00FFFFFF,&H0000FFFF,&H00090C1C,&HB40A0E24,-1,0,0,0,100,100,0,0,4,4,0,2,54,230,610,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+${assEvents.join('\n')}
+`;
+  fs.writeFileSync(outShortAssPath, assDoc, 'utf-8');
+  return { shortSrtPath: outShortSrtPath, shortAssPath: outShortAssPath };
+}
+
 function renderShortsOverlayPng({ outPath, hookText, channelName, episodeTitle }) {
   ensureFont();
   const W = 1080;
@@ -73,50 +164,50 @@ function renderShortsOverlayPng({ outPath, hookText, channelName, episodeTitle }
   const ctx = canvas.getContext('2d');
   const font = 'ShortsBold, Arial, sans-serif';
 
-  // Top dark gradient vignette so viral hook text pops crisply
-  const topGrad = ctx.createLinearGradient(0, 0, 0, 520);
-  topGrad.addColorStop(0, 'rgba(8, 11, 28, 0.88)');
-  topGrad.addColorStop(0.65, 'rgba(8, 11, 28, 0.45)');
-  topGrad.addColorStop(1, 'rgba(8, 11, 28, 0)');
+  // Top cinematic dark vignette so viral hook text pops sharply
+  const topGrad = ctx.createLinearGradient(0, 0, 0, 480);
+  topGrad.addColorStop(0, 'rgba(7, 10, 26, 0.90)');
+  topGrad.addColorStop(0.65, 'rgba(7, 10, 26, 0.48)');
+  topGrad.addColorStop(1, 'rgba(7, 10, 26, 0)');
   ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, W, 520);
+  ctx.fillRect(0, 0, W, 480);
 
-  // Bottom dark gradient vignette for Subscribe + Full Episode CTA
-  const botGrad = ctx.createLinearGradient(0, H - 540, 0, H);
-  botGrad.addColorStop(0, 'rgba(8, 11, 28, 0)');
-  botGrad.addColorStop(0.4, 'rgba(8, 11, 28, 0.55)');
-  botGrad.addColorStop(1, 'rgba(8, 11, 28, 0.92)');
+  // Bottom dark gradient vignette keeping Shorts UI + CTA readable
+  const botGrad = ctx.createLinearGradient(0, H - 640, 0, H);
+  botGrad.addColorStop(0, 'rgba(7, 10, 26, 0)');
+  botGrad.addColorStop(0.35, 'rgba(7, 10, 26, 0.52)');
+  botGrad.addColorStop(1, 'rgba(7, 10, 26, 0.92)');
   ctx.fillStyle = botGrad;
-  ctx.fillRect(0, H - 540, W, 540);
+  ctx.fillRect(0, H - 640, W, 640);
 
-  // Top Pill Badge: Channel Brand
+  // Top Pill Badge (safely below top mobile status bar & Shorts top icons: y = 145)
   ctx.save();
-  ctx.font = `800 34px ${font}`;
-  const badgeText = `${String(channelName || 'VIRATOON').toUpperCase()}  •  3D CARTOON`;
-  const bw = Math.min(820, ctx.measureText(badgeText).width + 72);
+  const badgeText = `${String(channelName || 'VIRATOON').toUpperCase()}  •  3D ANIMATION`;
+  setFitFont(ctx, badgeText, 800, 32, 22, 680, font);
+  const bw = Math.min(760, ctx.measureText(badgeText).width + 64);
   ctx.fillStyle = '#FF3B5C';
   ctx.beginPath();
-  ctx.roundRect((W - bw) / 2, 110, bw, 68, 34);
+  ctx.roundRect((W - bw) / 2, 145, bw, 62, 31);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(badgeText, W / 2, 145);
+  ctx.fillText(badgeText, W / 2, 177);
   ctx.restore();
 
-  // Giant High-CTR Top Viral Hook Headline
+  // Giant High-CTR Top Viral Hook Headline (max width 880px so it stays cleanly inside safe margins!)
   ctx.save();
-  ctx.font = `900 76px ${font}`;
+  ctx.font = `900 72px ${font}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  const hookLines = wrapLines(ctx, (hookText || 'WAIT FOR THE ENDING!!').toUpperCase(), 920).slice(0, 2);
+  const hookLines = wrapLines(ctx, (hookText || 'WAIT FOR THE ENDING!!').toUpperCase(), 880).slice(0, 2);
   hookLines.forEach((line, idx) => {
-    const y = 265 + idx * 92;
-    ctx.strokeStyle = '#0A0D1F';
-    ctx.lineWidth = 18;
+    const y = 278 + idx * 84;
+    ctx.strokeStyle = '#090C1C';
+    ctx.lineWidth = 17;
     ctx.strokeText(line, W / 2, y);
-    const g = ctx.createLinearGradient(0, y - 36, 0, y + 36);
+    const g = ctx.createLinearGradient(0, y - 34, 0, y + 34);
     g.addColorStop(0, '#FFFFFF');
     g.addColorStop(1, '#FFE600');
     ctx.fillStyle = g;
@@ -124,30 +215,38 @@ function renderShortsOverlayPng({ outPath, hookText, channelName, episodeTitle }
   });
   ctx.restore();
 
-  // Bottom Episode Teaser Title + Full Video CTA Card (kept safely above YouTube Shorts bottom UI!)
+  // MOBILE-SAFE CTA CARD:
+  // Left-aligned safe box: x = 48..848 (width = 800px) -> leaves 232px COMPLETELY CLEAR on the right for YouTube Mobile Like/Comment/Share buttons!
+  // y = 1345..1505 -> leaves 415px COMPLETELY CLEAR at the bottom for YouTube Mobile @channel + title bar!
   ctx.save();
-  const cardW = 920;
-  const cardH = 176;
-  const cardX = (W - cardW) / 2;
-  const cardY = H - 430;
-  ctx.fillStyle = 'rgba(14, 18, 42, 0.86)';
+  const cardX = 48;
+  const cardY = 1345;
+  const cardW = 800;
+  const cardH = 160;
+  const innerMaxW = cardW - 56;
+  const cardCx = cardX + cardW / 2;
+
+  ctx.fillStyle = 'rgba(12, 16, 38, 0.88)';
   ctx.strokeStyle = '#FFE600';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, 32);
+  ctx.roundRect(cardX, cardY, cardW, cardH, 28);
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = `800 34px ${font}`;
+  const line1 = `▶ WATCH FULL 5-MIN EPISODE ON ${String(channelName || 'VIRATOON').toUpperCase()}!`;
+  setFitFont(ctx, line1, 800, 30, 18, innerMaxW, font);
   ctx.fillStyle = '#FFE600';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`FULL 5-MIN EPISODE ON ${String(channelName || 'VIRATOON').toUpperCase()}!`, W / 2, cardY + 56);
+  ctx.fillText(line1, cardCx, cardY + 54);
 
-  ctx.font = `700 30px ${font}`;
+  const rawEp = String(episodeTitle || 'New 3D Cartoon').trim();
+  const trimmedEp = rawEp.length > 34 ? `${rawEp.slice(0, 33)}…` : rawEp;
+  const line2 = `"${trimmedEp}" • LIKE & SUBSCRIBE!`;
+  setFitFont(ctx, line2, 700, 26, 16, innerMaxW, font);
   ctx.fillStyle = '#FFFFFF';
-  const shortEpTitle = String(episodeTitle || 'New 3D Cartoon').slice(0, 44);
-  ctx.fillText(`"${shortEpTitle}" — LIKE & SUBSCRIBE!`, W / 2, cardY + 118);
+  ctx.fillText(line2, cardCx, cardY + 112);
   ctx.restore();
 
   fs.writeFileSync(outPath, canvas.toBuffer('image/png'));
@@ -155,6 +254,9 @@ function renderShortsOverlayPng({ outPath, hookText, channelName, episodeTitle }
 
 export async function generateViralShortTeaser({
   masterVideoPath,
+  cleanShots = [],
+  mixedAudioPath = '',
+  masterSrtPath = '',
   project,
   workDir,
   fullVideoUrl = '',
@@ -165,6 +267,8 @@ export async function generateViralShortTeaser({
 
   const overlayPath = path.join(shortDir, 'shorts_overlay.png');
   const shortVideoPath = path.join(shortDir, 'viral_short_9x16.mp4');
+  const shortSrtRawPath = path.join(shortDir, 'short_subtitles.srt');
+  const shortAssRawPath = path.join(shortDir, 'short_subtitles.ass');
 
   const hookText = project.shortsHook || project.seo?.thumbnailHeadline || 'WAIT FOR THE ENDING!!';
   renderShortsOverlayPng({
@@ -174,59 +278,188 @@ export async function generateViralShortTeaser({
     episodeTitle: project.title
   });
 
-  // Pick the funniest action climax clip (~50% into the video, 26 seconds long, strictly < 60s for YouTube Shorts)
-  const clipDuration = Math.min(26, Math.max(12, Math.floor(totalDurationSec * 0.6)));
-  const startSec = totalDurationSec > 60 ? Math.floor(totalDurationSec * 0.48) : 0;
+  // Pick a dynamic 24-second highlight climax segment (strictly < 60s for YouTube Shorts)
+  const clipDuration = Math.min(24, Math.max(12, Math.floor(totalDurationSec * 0.6)));
+  const startSec = totalDurationSec > 65 ? Math.floor(totalDurationSec * 0.42) : 0;
 
-  // 9:16 Vertical Cinema Layout:
-  // 1) Blurred full-bleed animated background (1080x1920)
-  // 2) Crisp zoomed 16:9 cartoon foreground centered cleanly (1080x608 -> zoomed 1280x720 center crop to 1080x720) so action looks huge on phones!
-  // 3) Crisp top viral hook + bottom Full-Episode Subscribe CTA overlay!
-  const filterComplex = [
-    '[0:v]split=2[bgsrc][fgsrc]',
-    '[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=18:5,eq=brightness=-0.08:saturation=1.25[bg]',
-    '[fgsrc]scale=1280:720:force_original_aspect_ratio=increase,crop=1080:720:(iw-1080)/2:0[fg]',
-    '[bg][fg]overlay=(W-w)/2:(H-h)/2[base]',
-    '[base][1:v]overlay=0:0,format=yuv420p[vout]'
-  ].join(';');
+  // Build dedicated pixel-exact 1080x1920 .ASS (burned) + .SRT (uploaded to YouTube CC)!
+  const { shortSrtPath, shortAssPath } = sliceSubtitlesForShort(
+    masterSrtPath,
+    shortSrtRawPath,
+    shortAssRawPath,
+    startSec,
+    clipDuration
+  );
+  const subFilter = shortAssPath
+    ? `,ass='${shortAssPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'")}'`
+    : '';
 
-  await runFfmpeg([
-    '-y',
-    '-ss',
-    String(startSec),
-    '-t',
-    String(clipDuration),
-    '-i',
-    masterVideoPath,
-    '-loop',
-    '1',
-    '-t',
-    String(clipDuration),
-    '-i',
-    overlayPath,
-    '-filter_complex',
-    filterComplex,
-    '-map',
-    '[vout]',
-    '-map',
-    '0:a?',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    '20',
-    '-r',
-    '24',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '192k',
-    '-movflags',
-    '+faststart',
-    '-shortest',
-    shortVideoPath
-  ]);
+  // PREFERRED PRO MODE: Build a clean, full-bleed 9:16 3-SHOT MONTAGE directly from raw 3D Pixar shots
+  // (ZERO sliced-off 16:9 logos, ZERO clipped chapter badges, ZERO clipped horizontal subtitles!)
+  const usableShots = (cleanShots || []).filter(
+    (s) => s.sceneType === 'story' && ((s.imgPath && fs.existsSync(s.imgPath)) || (s.vidPath && fs.existsSync(s.vidPath)))
+  );
+
+  if (usableShots.length >= 2 && mixedAudioPath && fs.existsSync(mixedAudioPath)) {
+    // Pick 3 distinct climax shots from the middle/late story so the Short changes shot every 8 seconds!
+    const pickIndices = Array.from(
+      new Set([
+        Math.min(usableShots.length - 1, Math.floor(usableShots.length * 0.35)),
+        Math.min(usableShots.length - 1, Math.floor(usableShots.length * 0.60)),
+        Math.min(usableShots.length - 1, Math.floor(usableShots.length * 0.82))
+      ])
+    );
+    const chosen = pickIndices.map((idx) => usableShots[idx]);
+    const perShotDur = +(clipDuration / chosen.length).toFixed(3);
+    const montagePaths = [];
+
+    for (let k = 0; k < chosen.length; k++) {
+      const sh = chosen[k];
+      const partPath = path.join(shortDir, `part_${k}.mp4`);
+      const frames = Math.max(24, Math.ceil(perShotDur * 24));
+
+      if (sh.vidPath && fs.existsSync(sh.vidPath)) {
+        await runFfmpeg([
+          '-y',
+          '-stream_loop',
+          '-1',
+          '-i',
+          sh.vidPath,
+          '-vf',
+          'scale=1080:1920:flags=lanczos:force_original_aspect_ratio=increase,crop=1080:1920,fps=24,setsar=1',
+          '-t',
+          String(perShotDur),
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          '19',
+          '-pix_fmt',
+          'yuv420p',
+          partPath
+        ]);
+      } else {
+        // Full-bleed vertical 9:16 cinema camera pan & zoom on the clean 3D Pixar image (NO 16:9 overlays!)
+        const zExpr = k % 2 === 0 ? `min(zoom+0.0012,1.22)` : `if(eq(on,1),1.22,max(1.0,zoom-0.0012))`;
+        const xExpr = k % 2 === 0 ? `iw/2-(iw/zoom/2)+sin(on/20)*65` : `iw/2-(iw/zoom/2)-sin(on/20)*65`;
+        const yExpr = `ih/2-(ih/zoom/2)+cos(on/26)*28`;
+        await runFfmpeg([
+          '-y',
+          '-i',
+          sh.imgPath,
+          '-vf',
+          `scale=1920:1920:flags=lanczos:force_original_aspect_ratio=increase,crop=1440:1920,zoompan=z='${zExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=1080x1920:fps=24,setsar=1`,
+          '-t',
+          String(perShotDur),
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          '19',
+          '-pix_fmt',
+          'yuv420p',
+          partPath
+        ]);
+      }
+      montagePaths.push(partPath);
+    }
+
+    const concatPath = path.join(shortDir, 'montage.txt');
+    fs.writeFileSync(concatPath, montagePaths.map((p) => `file '${path.basename(p)}'`).join('\n'));
+
+    await runFfmpeg([
+      '-y',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      concatPath,
+      '-loop',
+      '1',
+      '-t',
+      String(clipDuration),
+      '-i',
+      overlayPath,
+      '-ss',
+      String(startSec),
+      '-t',
+      String(clipDuration),
+      '-i',
+      mixedAudioPath,
+      '-filter_complex',
+      `[0:v][1:v]overlay=0:0${subFilter},format=yuv420p[vout]`,
+      '-map',
+      '[vout]',
+      '-map',
+      '2:a',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '20',
+      '-r',
+      '24',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-movflags',
+      '+faststart',
+      '-shortest',
+      shortVideoPath
+    ]);
+  } else {
+    // SAFE FALLBACK (when cleanShots unavailable): fit FULL 16:9 width (1080x608) with ZERO edge cropping!
+    const filterComplex = [
+      '[0:v]split=2[bgsrc][fgsrc]',
+      '[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=18:5,eq=brightness=-0.10:saturation=1.25[bg]',
+      '[fgsrc]scale=1080:608:flags=lanczos[fg]',
+      '[bg][fg]overlay=0:(H-h)/2-70[base]',
+      `[base][1:v]overlay=0:0,format=yuv420p[vout]`
+    ].join(';');
+
+    await runFfmpeg([
+      '-y',
+      '-ss',
+      String(startSec),
+      '-t',
+      String(clipDuration),
+      '-i',
+      masterVideoPath,
+      '-loop',
+      '1',
+      '-t',
+      String(clipDuration),
+      '-i',
+      overlayPath,
+      '-filter_complex',
+      filterComplex,
+      '-map',
+      '[vout]',
+      '-map',
+      '0:a?',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '20',
+      '-r',
+      '24',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-movflags',
+      '+faststart',
+      '-shortest',
+      shortVideoPath
+    ]);
+  }
 
   const cleanChannel = (project.brand?.channelName || 'ViraToon').replace(/[^a-zA-Z0-9]/g, '');
   const baseTitle = String(project.title || 'Funny 3D Cartoon').trim();
@@ -262,5 +495,5 @@ ${watchFullLine}
   };
 
   const sizeMb = +(fs.statSync(shortVideoPath).size / (1024 * 1024)).toFixed(2);
-  return { shortVideoPath, shortMetadata, sizeMb, clipDuration };
+  return { shortVideoPath, shortSrtPath, shortMetadata, sizeMb, clipDuration };
 }
