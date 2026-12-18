@@ -66,7 +66,7 @@ async function callGeminiFree({ apiKey, model = 'gemini-3.5-flash-lite', prompt 
             responseMimeType: 'application/json'
           }
         }),
-        signal: AbortSignal.timeout(45000)
+        signal: AbortSignal.timeout(75000)
       });
       if (!res.ok) {
         const errText = await res.text();

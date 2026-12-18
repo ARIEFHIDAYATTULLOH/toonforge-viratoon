@@ -97,6 +97,34 @@ export function disconnectYouTube() {
   saveYouTubeConfig({ tokens: null, channelTitle: null });
 }
 
+function sanitizeYouTubeTags(rawTags) {
+  if (!Array.isArray(rawTags)) return [];
+  const seen = new Set();
+  const clean = [];
+  let weightedLen = 0;
+
+  for (const t of rawTags) {
+    // YouTube forbids <, >, parentheses, emojis, punctuation symbols in video tags
+    const cleaned = String(t || '')
+      .replace(/[^a-zA-Z0-9\s-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 32);
+    if (cleaned.length < 2) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+
+    // YouTube counts quotes around multi-word tags (+2) plus comma separator (+1) against the 500-char limit!
+    const cost = cleaned.length + (cleaned.includes(' ') ? 3 : 1);
+    if (weightedLen + cost > 420) break;
+
+    seen.add(key);
+    clean.push(cleaned);
+    weightedLen += cost;
+  }
+  return clean;
+}
+
 export async function uploadVideoToYouTube({
   videoPath,
   thumbnailPath,
@@ -114,14 +142,20 @@ export async function uploadVideoToYouTube({
   const auth = createOAuthClient(cfg);
   const youtube = google.youtube({ version: 'v3', auth });
 
+  const safeTags = sanitizeYouTubeTags(metadata.tags);
+  const safeTitle = String(metadata.title || 'Original 5-Minute Cartoon')
+    .replace(/[<>]/g, '')
+    .trim()
+    .slice(0, 98);
+
   const uploadRes = await youtube.videos.insert({
     part: ['snippet', 'status'],
     notifySubscribers: metadata.privacyStatus === 'public',
     requestBody: {
       snippet: {
-        title: (metadata.title || 'Original 5-Minute Cartoon').slice(0, 100),
-        description: metadata.description || '',
-        tags: Array.isArray(metadata.tags) ? metadata.tags : [],
+        title: safeTitle,
+        description: String(metadata.description || '').replace(/[<>]/g, '').slice(0, 4900),
+        tags: safeTags,
         categoryId: metadata.categoryId || '1',
         defaultLanguage: metadata.language || 'en',
         defaultAudioLanguage: metadata.language || 'en'

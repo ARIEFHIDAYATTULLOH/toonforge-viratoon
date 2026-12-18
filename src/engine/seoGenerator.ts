@@ -170,26 +170,31 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
     `#${project.brand.channelName.replace(/[^a-zA-Z0-9]/g, '')}`
   ];
 
+  const cleanStyleTag = styleName.replace(/[^a-zA-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const cleanChannelTag = project.brand.channelName.replace(/[^a-zA-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+
   const combinedTags = Array.from(
     new Set([
       ...nicheMeta.tags,
       ...keywordsFromTitle.map((k) => `${k} cartoon`),
-      ...keywordsFromTitle.map((k) => `${k} animated story`),
-      project.brand.channelName.toLowerCase(),
-      styleName.toLowerCase(),
-      'youtube cartoon 2026',
-      'original animated series'
+      ...keywordsFromTitle.map((k) => `${k} kids story`),
+      cleanChannelTag,
+      cleanStyleTag,
+      'youtube kids cartoon',
+      'original 3d cartoon'
     ])
-  );
+  )
+    .map((t) => t.replace(/[^a-zA-Z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter((t) => t.length >= 2 && t.length <= 32);
 
-  // Enforce YouTube 500-character total tag limit cleanly (accounting for ", " separator)
+  // Enforce YouTube 500-character total keyword limit safely (counting +2 quotes on multi-word tags!)
   const trimmedTags: string[] = [];
   let charCount = 0;
   for (const tag of combinedTags) {
-    const sep = trimmedTags.length > 0 ? 2 : 0;
-    if (charCount + sep + tag.length <= 490) {
+    const cost = tag.length + (tag.includes(' ') ? 3 : 1);
+    if (charCount + cost <= 410) {
       trimmedTags.push(tag);
-      charCount += sep + tag.length;
+      charCount += cost;
     }
   }
 

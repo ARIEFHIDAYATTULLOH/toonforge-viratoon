@@ -147,11 +147,8 @@ async function generateViaGeminiFreeImage(prompt, geminiApiKey) {
 // Tier 1 Fastest Free API: Official HuggingFace Inference Router (requires free HF token with "Inference Providers" permission!)
 async function generateViaHfRouter(prompt, seed, hfToken) {
   if (!hfToken || !hfToken.trim()) throw new Error('No HF token');
-  const models = [
-    'black-forest-labs/FLUX.1-schnell',
-    'stabilityai/stable-diffusion-xl-base-1.0'
-  ];
-  let lastErr = null;
+  const models = ['black-forest-labs/FLUX.1-schnell', 'black-forest-labs/FLUX.1-dev'];
+  const errs = [];
   for (const model of models) {
     try {
       const r = await fetch(`https://router.huggingface.co/hf-inference/models/${model}`, {
@@ -164,7 +161,7 @@ async function generateViaHfRouter(prompt, seed, hfToken) {
           inputs: prompt,
           parameters: { width: 1280, height: 720, seed: seed % 2147483647 }
         }),
-        signal: AbortSignal.timeout(45000)
+        signal: AbortSignal.timeout(55000)
       });
       const ct = r.headers.get('content-type') || '';
       const buf = Buffer.from(await r.arrayBuffer());
@@ -175,12 +172,12 @@ async function generateViaHfRouter(prompt, seed, hfToken) {
           provider: `HF Inference ${model.split('/')[1]} (Free)`
         };
       }
-      lastErr = new Error(`HF Router ${model} HTTP ${r.status}: ${buf.toString().slice(0, 120)}`);
+      errs.push(`${model.split('/')[1]} HTTP ${r.status}: ${buf.toString().slice(0, 100)}`);
     } catch (e) {
-      lastErr = e;
+      errs.push(`${model.split('/')[1]}: ${e.message}`);
     }
   }
-  throw lastErr || new Error('HF Router unavailable');
+  throw new Error(errs.join(' | '));
 }
 
 // Generic Gradio Space Caller for our 4-Space Free FLUX / Z-Image Rotation Pool!
