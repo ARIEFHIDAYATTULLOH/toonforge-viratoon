@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1797638042468",
+      "createdAt": "2026-12-18T23:54:02.468Z",
+      "topicId": "kids-sharing-mega-pizza",
+      "title": "The Giant Cheese Pizza That Swallowed The Town!",
+      "niche": "life-philosophy",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "time-travel-discovery",
+      "leadCharacter": "milo-fox",
+      "sideCharacter": "ollie-octopus",
+      "musicMood": "cozy-adventure",
+      "musicSeed": 2637248536,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 63.94,
+      "youtubeVideoId": "9N87rWYprWA",
+      "youtubeUrl": "https://www.youtube.com/watch?v=9N87rWYprWA",
+      "shortYoutubeVideoId": "wx2Bg1YkiTA",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=wx2Bg1YkiTA"
+    },
+    {
       "id": "cloud_1797613760692",
       "createdAt": "2026-12-18T17:09:20.692Z",
       "topicId": "kids-scared-dino-bubbles",
