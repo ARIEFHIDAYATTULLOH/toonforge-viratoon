@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1797701892103",
+      "createdAt": "2026-12-19T17:38:12.103Z",
+      "topicId": "kids-frog-opera",
+      "title": "The Tiny Frog Who Tried To Sing Like A Giant Whale!",
+      "niche": "hidden-history",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "mythic-fable-quest",
+      "leadCharacter": "kiki-bunny",
+      "sideCharacter": "luna-owl",
+      "musicMood": "lofi-cartoon",
+      "musicSeed": 3037978051,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 50.61,
+      "youtubeVideoId": "zlFr79DWUVM",
+      "youtubeUrl": "https://www.youtube.com/watch?v=zlFr79DWUVM",
+      "shortYoutubeVideoId": "ToygezRIbNU",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=ToygezRIbNU"
+    },
+    {
       "id": "cloud_1797638042468",
       "createdAt": "2026-12-18T23:54:02.468Z",
       "topicId": "kids-sharing-mega-pizza",
