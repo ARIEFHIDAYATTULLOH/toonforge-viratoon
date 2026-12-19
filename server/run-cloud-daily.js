@@ -63,6 +63,8 @@ async function main() {
   const durationMode = process.env.DURATION_MODE || 'full'; // 'full' (300s) or 'sample' (20s)
   const renderEngine = process.env.RENDER_ENGINE || 'pixar-ai-video';
   const hfToken = process.env.HF_TOKEN || '';
+  const cfAccountId = process.env.CF_ACCOUNT_ID || '';
+  const cfApiToken = process.env.CF_API_TOKEN || '';
   const geminiApiKey = process.env.GEMINI_API_KEY || '';
   const groqApiKey = process.env.GROQ_API_KEY || '';
   const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -132,6 +134,8 @@ async function main() {
     durationSeconds,
     enableAiVideo: renderEngine !== 'pixar-ai-image',
     hfToken,
+    cfAccountId,
+    cfApiToken,
     geminiApiKey,
     onProgress: (p) => {
       console.log(`[CloudDaily] [${p.percent}%] (${p.stage}) ${p.message}`);

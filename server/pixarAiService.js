@@ -170,6 +170,46 @@ async function generateViaGeminiFreeImage(prompt, geminiApiKey) {
   };
 }
 
+// Tier 0 BEST FREE DAILY QUOTA (10,000 Free Neurons/day = ~200+ FLUX 3D Pixar images EVERY DAY, $0 forever, no credit card!):
+// Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell)
+async function generateViaCloudflareFlux(prompt, cfAccountId, cfApiToken) {
+  if (!cfAccountId || !cfApiToken) throw new Error('No Cloudflare Workers AI credentials');
+  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId.trim())}/ai/run/@cf/black-forest-labs/flux-1-schnell`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${cfApiToken.trim()}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      prompt,
+      steps: 4
+    }),
+    signal: AbortSignal.timeout(45000)
+  });
+  if (!res.ok) {
+    throw new Error(`CF-FLUX HTTP ${res.status}: ${(await res.text()).slice(0, 120)}`);
+  }
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('application/json')) {
+    const data = await res.json();
+    const b64 = data?.result?.image;
+    if (!b64) throw new Error('CF-FLUX returned empty image');
+    return {
+      buffer: Buffer.from(b64, 'base64'),
+      ext: 'jpg',
+      provider: 'Cloudflare FLUX.1-schnell 3D Pixar (Free Daily Tier)'
+    };
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 5000) throw new Error('CF-FLUX returned tiny buffer');
+  return {
+    buffer: buf,
+    ext: ct.includes('png') ? 'png' : 'jpg',
+    provider: 'Cloudflare FLUX.1-schnell 3D Pixar (Free Daily Tier)'
+  };
+}
+
 // Tier 1 Fastest Free API: Official HuggingFace Inference Router (requires free HF token with "Inference Providers" permission!)
 async function generateViaHfRouter(prompt, seed, hfToken) {
   if (!hfToken || !hfToken.trim()) throw new Error('No HF token');
@@ -199,8 +239,8 @@ async function generateViaHfRouter(prompt, seed, hfToken) {
         };
       }
       errs.push(`${model.split('/')[1]} HTTP ${r.status}: ${buf.toString().slice(0, 100)}`);
-      if (r.status === 401 || r.status === 403) {
-        // Fail fast when token lacks Inference Providers permission instead of retrying every model
+      if (r.status === 401 || r.status === 402 || r.status === 403) {
+        // Fail fast when token lacks permission or monthly free credit is spent
         break;
       }
     } catch (e) {
@@ -498,6 +538,8 @@ export async function generatePixarAssetsForScene({
   seed = 42,
   enableAiVideo = true,
   hfToken = '',
+  cfAccountId = '',
+  cfApiToken = '',
   geminiApiKey = '',
   forceRefresh = false
 }) {
@@ -516,12 +558,19 @@ export async function generatePixarAssetsForScene({
   let imageProvider = 'Cached 3D Pixar CGI';
   let videoProvider = null;
 
-  // 1. Generate or reuse real 3D Pixar CGI Image across HF Inference Router -> 4-Space Pool -> AI Horde!
+  // 1. Generate or reuse real 3D Pixar CGI Image across Cloudflare Free Daily FLUX -> HF Router -> 4-Space Pool -> AI Horde!
   if (forceRefresh || !fs.existsSync(imgFile) || fs.statSync(imgFile).size < 5000) {
     let generated = null;
     const errs = [];
 
-    if (hfToken && hfToken.trim()) {
+    if (cfAccountId && cfApiToken) {
+      try {
+        generated = await generateViaCloudflareFlux(imagePrompt, cfAccountId, cfApiToken);
+      } catch (e) {
+        errs.push(`Cloudflare: ${e.message}`);
+      }
+    }
+    if (!generated && hfToken && hfToken.trim()) {
       try {
         generated = await generateViaHfRouter(imagePrompt, episodeSeed, hfToken);
       } catch (e) {

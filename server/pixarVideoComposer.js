@@ -70,6 +70,8 @@ export async function renderPixarCinemaMaster({
   durationSeconds,
   enableAiVideo = true,
   hfToken = '',
+  cfAccountId = '',
+  cfApiToken = '',
   geminiApiKey = '',
   onProgress
 }) {
@@ -170,6 +172,8 @@ export async function renderPixarCinemaMaster({
           seed: project.musicSeed || 100,
           enableAiVideo: wantVideoForShot,
           hfToken,
+          cfAccountId,
+          cfApiToken,
           geminiApiKey
         });
         imgPath = gen.imagePath;
@@ -224,9 +228,11 @@ export async function renderPixarCinemaMaster({
   const thumbPath = path.join(renderDir, 'thumbnail.png');
   fs.writeFileSync(thumbPath, thumbCanvas.toBuffer('image/png'));
 
-  // Write English .SRT Subtitles & Full YouTube SEO Pack
+  // Write English .SRT Subtitles (full track for YouTube CC + story-only burn track so Intro/Outro UI is never overlapped!)
   const srtPath = path.join(renderDir, 'subtitles.srt');
+  const burnSrtPath = path.join(renderDir, 'subtitles_burn.srt');
   fs.writeFileSync(srtPath, engine.generateSrtSubtitles(project), 'utf-8');
+  fs.writeFileSync(burnSrtPath, engine.generateSrtSubtitles(project, { skipIntroOutro: true }), 'utf-8');
   const seo = project.seo || engine.generateYouTubeSEO(project);
   fs.writeFileSync(path.join(renderDir, 'youtube-metadata.json'), JSON.stringify(seo, null, 2), 'utf-8');
   const txt = [
@@ -461,11 +467,12 @@ export async function renderPixarCinemaMaster({
   );
 
   const outMp4 = path.join(renderDir, 'video.mp4');
-  const showSubs = project.brand?.showSubtitles !== false && fs.existsSync(srtPath);
+  const activeBurnSrt = fs.existsSync(burnSrtPath) && fs.statSync(burnSrtPath).size > 20 ? burnSrtPath : srtPath;
+  const showSubs = project.brand?.showSubtitles !== false && fs.existsSync(activeBurnSrt);
 
   if (showSubs) {
-    // Escape Windows path cleanly for FFmpeg libass subtitles filter (C\:/path/to/subtitles.srt)
-    const escapedSrt = srtPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+    // Escape Windows path cleanly for FFmpeg libass subtitles filter (C\:/path/to/subtitles_burn.srt)
+    const escapedSrt = activeBurnSrt.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
     const subStyle =
       'FontName=Arial,FontSize=21,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H0012101A,BackColour=&HB4101628,BorderStyle=4,Outline=2,Shadow=0,MarginV=24,Alignment=2';
     await runFfmpeg([

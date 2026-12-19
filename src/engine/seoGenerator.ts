@@ -25,12 +25,18 @@ export function stripSpeakerTags(rawText: string): string {
     .trim();
 }
 
-export function generateSrtSubtitles(project: VideoProject): string {
+export function generateSrtSubtitles(
+  project: VideoProject,
+  options?: { skipIntroOutro?: boolean }
+): string {
   const timeline = computeTimeline(project.scenes);
   let counter = 1;
   const blocks: string[] = [];
 
   for (const item of timeline) {
+    if (options?.skipIntroOutro && (item.scene.type === 'intro' || item.scene.type === 'outro')) {
+      continue;
+    }
     const text = stripSpeakerTags(item.scene.narration);
     if (!text) continue;
     const words = text.split(/\s+/);

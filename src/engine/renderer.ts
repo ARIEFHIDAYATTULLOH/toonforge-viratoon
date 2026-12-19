@@ -891,12 +891,15 @@ function drawTopLeftLogo(
   ctx.translate(padX, padY);
   ctx.scale(scale, scale);
 
-  // Subtle floating shimmer pill container
+  // Subtle floating shimmer pill container — measure BOTH channel name & tagline so text NEVER clips!
   const badgeH = 74;
-  ctx.font = `700 26px ${style.fontFamily}`;
   const nameText = brand.channelName || 'TOONFORGE';
-  const textW = ctx.measureText(nameText).width;
-  const pillW = Math.max(210, 94 + textW + 26);
+  const tagText = (brand.tagline || 'ORIGINAL CARTOONS').toUpperCase().slice(0, 26);
+  ctx.font = `700 25px ${style.fontFamily}`;
+  const nameW = ctx.measureText(nameText).width;
+  ctx.font = `600 14px ${style.fontFamily}`;
+  const tagW = ctx.measureText(tagText).width;
+  const pillW = Math.max(220, 78 + Math.max(nameW, tagW) + 28);
 
   ctx.fillStyle = 'rgba(11, 13, 28, 0.72)';
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
@@ -955,7 +958,7 @@ function drawTopLeftLogo(
 
   ctx.fillStyle = 'rgba(255,255,255,0.72)';
   ctx.font = `600 14px ${style.fontFamily}`;
-  ctx.fillText((brand.tagline || 'ORIGINAL CARTOONS').toUpperCase().slice(0, 24), 78, 52);
+  ctx.fillText(tagText, 78, 52);
 
   ctx.restore();
 }
