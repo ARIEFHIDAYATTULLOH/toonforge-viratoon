@@ -278,11 +278,33 @@ export async function generateViralShortTeaser({
     episodeTitle: project.title
   });
 
-  // Pick a dynamic 24-second highlight climax segment (strictly < 60s for YouTube Shorts)
-  const clipDuration = Math.min(24, Math.max(12, Math.floor(totalDurationSec * 0.6)));
-  const startSec = totalDurationSec > 65 ? Math.floor(totalDurationSec * 0.42) : 0;
+  // Pick ONE complete, exciting story scene from the long video (Scene #2 or #1, starting at its EXACT startTime)
+  // so: (1) dialogue starts cleanly from word #1 with ZERO mid-sentence cut,
+  //     (2) voiceover + music + SFX are active immediately (never landing in a quiet scene tail!),
+  //     (3) visual shots (Shot A -> Shot B) stay in 100% chronological 1-to-1 sync with the long video!
+  const timelineScenes = [];
+  let tCursor = 0;
+  for (let idx = 0; idx < (project.scenes || []).length; idx++) {
+    const sc = project.scenes[idx];
+    const dur = Math.min(sc.duration || 0, Math.max(0, totalDurationSec - tCursor));
+    if (dur <= 0) break;
+    timelineScenes.push({ index: idx, scene: sc, startTime: tCursor, duration: dur });
+    tCursor += dur;
+  }
 
-  // Build dedicated pixel-exact 1080x1920 .ASS (burned) + .SRT (uploaded to YouTube CC)!
+  const storyTimeline = timelineScenes.filter((item) => item.scene.type === 'story' && item.duration >= 14);
+  // Pick the 2nd story scene (where the funny chaos kicks into high gear), or 1st story scene if short
+  const chosenSceneItem =
+    storyTimeline.length >= 2
+      ? storyTimeline[1]
+      : storyTimeline[0] || { index: 0, startTime: 0, duration: Math.min(26, totalDurationSec) };
+
+  const startSec = +chosenSceneItem.startTime.toFixed(3);
+  // Trim the last ~12% quiet breathing tail of the scene so voiceover + music stay lively start-to-finish (22s–28s)
+  const clipDuration = +Math.min(28, Math.max(15, chosenSceneItem.duration * 0.88)).toFixed(3);
+  const clipEndSec = +(startSec + clipDuration).toFixed(3);
+
+  // Build dedicated pixel-exact 1080x1920 .ASS (burned) + .SRT (uploaded to YouTube CC) synced to EXACT [startSec..clipEndSec]!
   const { shortSrtPath, shortAssPath } = sliceSubtitlesForShort(
     masterSrtPath,
     shortSrtRawPath,
@@ -294,29 +316,44 @@ export async function generateViralShortTeaser({
     ? `,ass='${shortAssPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'")}'`
     : '';
 
-  // PREFERRED PRO MODE: Build a clean, full-bleed 9:16 3-SHOT MONTAGE directly from raw 3D Pixar shots
-  // (ZERO sliced-off 16:9 logos, ZERO clipped chapter badges, ZERO clipped horizontal subtitles!)
-  const usableShots = (cleanShots || []).filter(
-    (s) => s.sceneType === 'story' && ((s.imgPath && fs.existsSync(s.imgPath)) || (s.vidPath && fs.existsSync(s.vidPath)))
-  );
+  // Audio source: prefer the exact mastered audio directly from the rendered long MP4 (or mixedAudioPath fallback)
+  const audioSourcePath =
+    masterVideoPath && fs.existsSync(masterVideoPath)
+      ? masterVideoPath
+      : mixedAudioPath && fs.existsSync(mixedAudioPath)
+        ? mixedAudioPath
+        : '';
+  const fadeOutStart = Math.max(0.5, clipDuration - 0.55).toFixed(3);
+  const audioFilter = `loudnorm=I=-14:TP=-1.0:LRA=11,afade=t=in:st=0:d=0.15,afade=t=out:st=${fadeOutStart}:d=0.55`;
 
-  if (usableShots.length >= 2 && mixedAudioPath && fs.existsSync(mixedAudioPath)) {
-    // Pick 3 distinct climax shots from the middle/late story so the Short changes shot every 8 seconds!
-    const pickIndices = Array.from(
-      new Set([
-        Math.min(usableShots.length - 1, Math.floor(usableShots.length * 0.35)),
-        Math.min(usableShots.length - 1, Math.floor(usableShots.length * 0.60)),
-        Math.min(usableShots.length - 1, Math.floor(usableShots.length * 0.82))
-      ])
-    );
-    const chosen = pickIndices.map((idx) => usableShots[idx]);
-    const perShotDur = +(clipDuration / chosen.length).toFixed(3);
+  // EXACT CHRONOLOGICAL SHOTS from this exact [startSec..clipEndSec] window of the long video!
+  const syncedShots = (cleanShots || [])
+    .filter((s) => {
+      if (!((s.imgPath && fs.existsSync(s.imgPath)) || (s.vidPath && fs.existsSync(s.vidPath)))) return false;
+      if (typeof s.startTime === 'number' && typeof s.duration === 'number') {
+        const sEnd = s.startTime + s.duration;
+        return sEnd > startSec + 0.1 && s.startTime < clipEndSec - 0.1;
+      }
+      return s.sceneIndex === chosenSceneItem.index;
+    })
+    .sort((a, b) => (a.startTime ?? 0) - (b.startTime ?? 0));
+
+  if (syncedShots.length > 0 && audioSourcePath) {
     const montagePaths = [];
 
-    for (let k = 0; k < chosen.length; k++) {
-      const sh = chosen[k];
+    for (let k = 0; k < syncedShots.length; k++) {
+      const sh = syncedShots[k];
       const partPath = path.join(shortDir, `part_${k}.mp4`);
-      const frames = Math.max(24, Math.ceil(perShotDur * 24));
+
+      // Compute exact overlap duration of this shot inside [startSec..clipEndSec] so cuts match the long video 1-to-1!
+      let segDur = clipDuration / syncedShots.length;
+      if (typeof sh.startTime === 'number' && typeof sh.duration === 'number') {
+        const ovStart = Math.max(startSec, sh.startTime);
+        const ovEnd = Math.min(clipEndSec, sh.startTime + sh.duration);
+        segDur = Math.max(1.0, ovEnd - ovStart);
+      }
+      segDur = +segDur.toFixed(3);
+      const frames = Math.max(24, Math.ceil(segDur * 24));
 
       if (sh.vidPath && fs.existsSync(sh.vidPath)) {
         await runFfmpeg([
@@ -328,7 +365,7 @@ export async function generateViralShortTeaser({
           '-vf',
           'scale=1080:1920:flags=lanczos:force_original_aspect_ratio=increase,crop=1080:1920,fps=24,setsar=1',
           '-t',
-          String(perShotDur),
+          String(segDur),
           '-c:v',
           'libx264',
           '-preset',
@@ -340,10 +377,10 @@ export async function generateViralShortTeaser({
           partPath
         ]);
       } else {
-        // Full-bleed vertical 9:16 cinema camera pan & zoom on the clean 3D Pixar image (NO 16:9 overlays!)
-        const zExpr = k % 2 === 0 ? `min(zoom+0.0012,1.22)` : `if(eq(on,1),1.22,max(1.0,zoom-0.0012))`;
-        const xExpr = k % 2 === 0 ? `iw/2-(iw/zoom/2)+sin(on/20)*65` : `iw/2-(iw/zoom/2)-sin(on/20)*65`;
-        const yExpr = `ih/2-(ih/zoom/2)+cos(on/26)*28`;
+        // Full-bleed vertical 9:16 cinema camera pan & zoom on the exact clean 3D Pixar shot from this scene!
+        const zExpr = k % 2 === 0 ? `min(zoom+0.0010,1.20)` : `if(eq(on,1),1.20,max(1.0,zoom-0.0010))`;
+        const xExpr = k % 2 === 0 ? `iw/2-(iw/zoom/2)+sin(on/24)*55` : `iw/2-(iw/zoom/2)-sin(on/24)*55`;
+        const yExpr = `ih/2-(ih/zoom/2)+cos(on/30)*24`;
         await runFfmpeg([
           '-y',
           '-i',
@@ -351,7 +388,7 @@ export async function generateViralShortTeaser({
           '-vf',
           `scale=1920:1920:flags=lanczos:force_original_aspect_ratio=increase,crop=1440:1920,zoompan=z='${zExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=1080x1920:fps=24,setsar=1`,
           '-t',
-          String(perShotDur),
+          String(segDur),
           '-c:v',
           'libx264',
           '-preset',
@@ -388,13 +425,15 @@ export async function generateViralShortTeaser({
       '-t',
       String(clipDuration),
       '-i',
-      mixedAudioPath,
+      audioSourcePath,
       '-filter_complex',
-      `[0:v][1:v]overlay=0:0${subFilter},format=yuv420p[vout]`,
+      `[0:v][1:v]overlay=0:0${subFilter},format=yuv420p[vout];[2:a]${audioFilter}[aout]`,
       '-map',
       '[vout]',
       '-map',
-      '2:a',
+      '[aout]',
+      '-t',
+      String(clipDuration),
       '-c:v',
       'libx264',
       '-preset',
@@ -407,19 +446,24 @@ export async function generateViralShortTeaser({
       'aac',
       '-b:a',
       '192k',
+      '-ar',
+      '44100',
+      '-ac',
+      '2',
       '-movflags',
       '+faststart',
       '-shortest',
       shortVideoPath
     ]);
   } else {
-    // SAFE FALLBACK (when cleanShots unavailable): fit FULL 16:9 width (1080x608) with ZERO edge cropping!
+    // EXACT DIRECT SLICE OF LONG VIDEO (when cleanShots unavailable): exact synced video + exact synced audio, ZERO edge cropping!
     const filterComplex = [
       '[0:v]split=2[bgsrc][fgsrc]',
       '[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=18:5,eq=brightness=-0.10:saturation=1.25[bg]',
       '[fgsrc]scale=1080:608:flags=lanczos[fg]',
       '[bg][fg]overlay=0:(H-h)/2-70[base]',
-      `[base][1:v]overlay=0:0,format=yuv420p[vout]`
+      `[base][1:v]overlay=0:0,format=yuv420p[vout]`,
+      `[0:a]${audioFilter}[aout]`
     ].join(';');
 
     await runFfmpeg([
@@ -441,7 +485,9 @@ export async function generateViralShortTeaser({
       '-map',
       '[vout]',
       '-map',
-      '0:a?',
+      '[aout]',
+      '-t',
+      String(clipDuration),
       '-c:v',
       'libx264',
       '-preset',
@@ -454,6 +500,10 @@ export async function generateViralShortTeaser({
       'aac',
       '-b:a',
       '192k',
+      '-ar',
+      '44100',
+      '-ac',
+      '2',
       '-movflags',
       '+faststart',
       '-shortest',
