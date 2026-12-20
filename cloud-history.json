@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1797788714289",
+      "createdAt": "2026-12-20T17:45:14.289Z",
+      "topicId": "kids-pillow-pirates",
+      "title": "The Sofa-Cushion Pirates of Living Room Bay",
+      "niche": "bedtime-adventure",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "rival-to-friends",
+      "leadCharacter": "milo-fox",
+      "sideCharacter": "ollie-octopus",
+      "musicMood": "cozy-adventure",
+      "musicSeed": 2215295147,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 46.95,
+      "youtubeVideoId": "1NR7_PZBALg",
+      "youtubeUrl": "https://www.youtube.com/watch?v=1NR7_PZBALg",
+      "shortYoutubeVideoId": "4IDN_FM66Fw",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=4IDN_FM66Fw"
+    },
+    {
       "id": "cloud_1797701892103",
       "createdAt": "2026-12-19T17:38:12.103Z",
       "topicId": "kids-frog-opera",
