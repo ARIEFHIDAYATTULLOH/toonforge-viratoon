@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1797889266920",
+      "createdAt": "2026-12-21T21:41:06.920Z",
+      "topicId": "kids-missing-giggles",
+      "title": "The Great Deep-Sea Squeak Mystery",
+      "niche": "cozy-mystery",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "mythic-fable-quest",
+      "leadCharacter": "bram-bear",
+      "sideCharacter": "zuzu-cat",
+      "musicMood": "cosmic-wonder",
+      "musicSeed": 3024630790,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 43.89,
+      "youtubeVideoId": "C7_HFbKUdHU",
+      "youtubeUrl": "https://www.youtube.com/watch?v=C7_HFbKUdHU",
+      "shortYoutubeVideoId": "tHjmpGPqqtc",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=tHjmpGPqqtc"
+    },
+    {
       "id": "cloud_1797788714289",
       "createdAt": "2026-12-20T17:45:14.289Z",
       "topicId": "kids-pillow-pirates",
