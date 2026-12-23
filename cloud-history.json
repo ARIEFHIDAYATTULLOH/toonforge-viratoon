@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798054668135",
+      "createdAt": "2026-12-23T19:37:48.135Z",
+      "topicId": "kids-sideways-gravity",
+      "title": "Gravity Went Sideways at the Park! (Don't Look Up!)",
+      "niche": "science-fable",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "mystery-whodunit",
+      "leadCharacter": "bram-bear",
+      "sideCharacter": "zuzu-cat",
+      "musicMood": "cosmic-wonder",
+      "musicSeed": 2194686096,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 51.18,
+      "youtubeVideoId": "Vo_TvAdE_tk",
+      "youtubeUrl": "https://www.youtube.com/watch?v=Vo_TvAdE_tk",
+      "shortYoutubeVideoId": "zQ9Xdnwoq-I",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=zQ9Xdnwoq-I"
+    },
+    {
       "id": "cloud_1797969319329",
       "createdAt": "2026-12-22T19:55:19.329Z",
       "topicId": "kids-crab-backwards-race",
