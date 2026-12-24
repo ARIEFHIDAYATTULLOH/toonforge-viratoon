@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798140838367",
+      "createdAt": "2026-12-24T19:33:58.367Z",
+      "topicId": "kids-snowball-bowling",
+      "title": "Bibi and Pip's Epic Snowman Bowling Showdown!",
+      "niche": "bedtime-adventure",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "mythic-fable-quest",
+      "leadCharacter": "kiki-bunny",
+      "sideCharacter": "pip-robot",
+      "musicMood": "whimsical-marimba",
+      "musicSeed": 3027536536,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 72.2,
+      "youtubeVideoId": "iOkgyi1HZb4",
+      "youtubeUrl": "https://www.youtube.com/watch?v=iOkgyi1HZb4",
+      "shortYoutubeVideoId": "U3AOvWNGuuE",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=U3AOvWNGuuE"
+    },
+    {
       "id": "cloud_1798054668135",
       "createdAt": "2026-12-23T19:37:48.135Z",
       "topicId": "kids-sideways-gravity",
