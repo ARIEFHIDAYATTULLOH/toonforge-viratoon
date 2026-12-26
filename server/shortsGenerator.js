@@ -102,7 +102,7 @@ function formatSecToAss(sec) {
 // Slice [startSec, startSec + clipDuration] from the master episode .srt into BOTH:
 // 1) short_subtitles.srt (for YouTube official CC upload so auto-captions never mistranscribe!)
 // 2) short_subtitles.ass (with explicit PlayResX=1080, PlayResY=1920 for pixel-exact mobile-safe burned captions!)
-function sliceSubtitlesForShort(masterSrtPath, outShortSrtPath, outShortAssPath, startSec, clipDuration) {
+export function sliceSubtitlesForShort(masterSrtPath, outShortSrtPath, outShortAssPath, startSec, clipDuration) {
   if (!masterSrtPath || !fs.existsSync(masterSrtPath)) return { shortSrtPath: null, shortAssPath: null };
   const raw = fs.readFileSync(masterSrtPath, 'utf-8');
   const blocks = raw.split(/\r?\n\r?\n+/);
@@ -156,7 +156,7 @@ ${assEvents.join('\n')}
   return { shortSrtPath: outShortSrtPath, shortAssPath: outShortAssPath };
 }
 
-function renderShortsOverlayPng({ outPath, hookText, channelName, episodeTitle }) {
+export function renderShortsOverlayPng({ outPath, hookText, channelName, episodeTitle }) {
   ensureFont();
   const W = 1080;
   const H = 1920;
@@ -219,10 +219,10 @@ function renderShortsOverlayPng({ outPath, hookText, channelName, episodeTitle }
   // Left-aligned safe box: x = 48..848 (width = 800px) -> leaves 232px COMPLETELY CLEAR on the right for YouTube Mobile Like/Comment/Share buttons!
   // y = 1345..1505 -> leaves 415px COMPLETELY CLEAR at the bottom for YouTube Mobile @channel + title bar!
   ctx.save();
-  const cardX = 48;
-  const cardY = 1345;
-  const cardW = 800;
-  const cardH = 160;
+  const cardX = 44;
+  const cardY = 1350;
+  const cardW = 740;
+  const cardH = 156;
   const innerMaxW = cardW - 56;
   const cardCx = cardX + cardW / 2;
 

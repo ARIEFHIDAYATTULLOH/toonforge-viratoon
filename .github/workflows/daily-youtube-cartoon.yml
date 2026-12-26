@@ -51,6 +51,7 @@ jobs:
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ffmpeg fonts-dejavu-core
+          which google-chrome || sudo apt-get install -y chromium-browser || npx playwright-core install chromium
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -81,7 +82,7 @@ jobs:
           VIDEO_RESOLUTION: ${{ github.event.inputs.resolution || '720p' }}
           AUDIENCE_MODE: ${{ vars.AUDIENCE_MODE || 'family-all-ages' }}
           AUTO_UPLOAD_SHORT: ${{ vars.AUTO_UPLOAD_SHORT || 'true' }}
-          RENDER_ENGINE: 'pixar-ai-video'
+          RENDER_ENGINE: 'rigged-3d-hybrid'
         run: node server/run-cloud-daily.js
 
       - name: Save Anti-Repeat Episode History Back to Repo

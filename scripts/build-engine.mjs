@@ -9,4 +9,14 @@ await build({
   target: 'node20'
 });
 
-console.log('Bundled headless engine -> server/dist-engine.mjs');
+await build({
+  entryPoints: ['src/engine3d/headless3dEntry.ts'],
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  outfile: 'server/dist-3d-bundle.js',
+  target: 'es2020',
+  minify: true
+});
+
+console.log('Bundled headless engines -> server/dist-engine.mjs & server/dist-3d-bundle.js');

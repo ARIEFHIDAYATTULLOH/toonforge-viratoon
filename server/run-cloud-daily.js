@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { enhanceProjectWithFreeAI } from './aiScriptService.js';
 import { renderPixarCinemaMaster } from './pixarVideoComposer.js';
+import { renderRigged3DCartoonMaster } from './three3dRenderer.js';
 import { generateViralShortTeaser } from './shortsGenerator.js';
 import { loadYouTubeConfig, uploadVideoToYouTube } from './youtubeService.js';
 
@@ -61,7 +62,7 @@ async function main() {
   const privacyStatus = process.env.YOUTUBE_PRIVACY || 'public';
   const resolution = process.env.VIDEO_RESOLUTION || '720p';
   const durationMode = process.env.DURATION_MODE || 'full'; // 'full' (300s) or 'sample' (20s)
-  const renderEngine = process.env.RENDER_ENGINE || 'pixar-ai-video';
+  const renderEngine = process.env.RENDER_ENGINE || 'rigged-3d-hybrid';
   const hfToken = process.env.HF_TOKEN || '';
   const cfAccountId = process.env.CF_ACCOUNT_ID || '';
   const cfApiToken = process.env.CF_API_TOKEN || '';
@@ -126,27 +127,43 @@ async function main() {
   const height = resolution === '1080p' ? 1080 : 720;
   const durationSeconds = durationMode === 'sample' ? 20 : 300;
 
-  const rendered = await renderPixarCinemaMaster({
-    project,
-    width,
-    height,
-    fps: 24,
-    durationSeconds,
-    enableAiVideo: renderEngine !== 'pixar-ai-image',
-    require3dAi: Boolean(cfAccountId && cfApiToken),
-    hfToken,
-    cfAccountId,
-    cfApiToken,
-    geminiApiKey,
-    onProgress: (p) => {
-      console.log(`[CloudDaily] [${p.percent}%] (${p.stage}) ${p.message}`);
-    }
-  });
+  const rendered =
+    renderEngine === 'rigged-3d-hybrid'
+      ? await renderRigged3DCartoonMaster({
+          project,
+          width,
+          height,
+          fps: 24,
+          durationSeconds,
+          generateShort: autoUploadShort,
+          hfToken,
+          cfAccountId,
+          cfApiToken,
+          onProgress: (p) => {
+            console.log(`[CloudDaily] [${p.percent}%] (${p.stage}) ${p.message}`);
+          }
+        })
+      : await renderPixarCinemaMaster({
+          project,
+          width,
+          height,
+          fps: 24,
+          durationSeconds,
+          enableAiVideo: renderEngine !== 'pixar-ai-image',
+          require3dAi: Boolean(cfAccountId && cfApiToken),
+          hfToken,
+          cfAccountId,
+          cfApiToken,
+          geminiApiKey,
+          onProgress: (p) => {
+            console.log(`[CloudDaily] [${p.percent}%] (${p.stage}) ${p.message}`);
+          }
+        });
 
-  console.log(`[CloudDaily] Master MP4 built: ${rendered.videoPath} (${rendered.sizeMb} MB) | Real 3D Pixar Shots: ${rendered.aiImageClipsCount ?? 'n/a'}`);
+  console.log(`[CloudDaily] Master MP4 built: ${rendered.videoPath} (${rendered.sizeMb} MB) | Engine: ${rendered.usedEngine}`);
 
-  // ANTI-BAIT-AND-SWITCH GUARD: Never silently upload a 2D SVG fallback disguised as a "3D Cartoon" when Cloudflare/HF is configured!
-  if ((cfAccountId || hfToken) && rendered.aiImageClipsCount === 0) {
+  // ANTI-BAIT-AND-SWITCH GUARD for static AI engine only
+  if (renderEngine !== 'rigged-3d-hybrid' && (cfAccountId || hfToken) && rendered.aiImageClipsCount === 0) {
     throw new Error('Aborting upload: 0 real 3D Pixar images generated (Cloudflare/HF temporarily unavailable). Refusing to publish 2D fallback as 3D Cartoon.');
   }
 
@@ -177,26 +194,57 @@ async function main() {
       console.warn('[CloudDaily] Upload notes:', ytResult.warnings.join(' | '));
     }
 
-    // Automatic Viral Traffic Funnel: Generate & Upload 9:16 YouTube Short Teaser linking to the full 5-min episode!
+    // Automatic Viral Traffic Funnel: Upload NATIVE 9:16 Vertical 3D Rigged Short (or fallback slice) linking to the full 5-min episode!
     if (autoUploadShort) {
       try {
-        console.log('[CloudDaily] Building 9:16 Viral YouTube Short teaser to drive subscribers to the full episode...');
-        const shortPack = await generateViralShortTeaser({
-          masterVideoPath: rendered.videoPath,
-          cleanShots: rendered.cleanShots || [],
-          mixedAudioPath: rendered.mixedAudioPath || '',
-          masterSrtPath: rendered.srtPath || '',
-          project,
-          workDir: rendered.renderDir,
-          fullVideoUrl: ytResult.youtubeUrl,
-          totalDurationSec: durationSeconds
-        });
-        console.log(`[CloudDaily] 9:16 Short ready (${shortPack.sizeMb} MB, ${shortPack.clipDuration}s). Uploading to YouTube Shorts...`);
+        let shortVideoPath = rendered.nativeShortResult?.shortVideoPath || null;
+        let shortSrtPath = rendered.nativeShortResult?.shortSrtPath || null;
+        let shortMetadata = null;
+
+        if (shortVideoPath && fs.existsSync(shortVideoPath)) {
+          const cleanChannel = (project.brand?.channelName || 'ViraToon').replace(/[^a-zA-Z0-9]/g, '');
+          const baseTitle = String(project.title || 'Funny 3D Cartoon').trim();
+          const hookText = project.shortsHook || project.seo?.thumbnailHeadline || 'WAIT FOR THE ENDING!!';
+          shortMetadata = {
+            title: `${baseTitle.slice(0, 62)} 😱 #Shorts`.slice(0, 96),
+            description: `${hookText} 😂\n\n🎬 WATCH THE FULL 5-MINUTE EPISODE HERE:\n👉 ${ytResult.youtubeUrl}\n\n🔔 SUBSCRIBE to ${project.brand?.channelName || 'ViraToon'} for a brand-new 5-minute 3D animated comedy + funny Short every day!\n\n#Shorts #3DAnimation #FunnyCartoon #AnimatedShort #${cleanChannel}`,
+            tags: [
+              'shorts',
+              'funny 3d cartoon',
+              '3d animation short',
+              'animated comedy',
+              'funny animal cartoon',
+              cleanChannel.toLowerCase(),
+              ...(project.seo?.tags || []).slice(0, 6)
+            ],
+            categoryId: '1',
+            language: 'en',
+            madeForKids: Boolean(project.seo?.madeForKids),
+            privacyStatus: project.seo?.privacyStatus || 'public'
+          };
+          console.log(`[CloudDaily] Native 9:16 3D Rigged Short ready (${rendered.nativeShortResult.sizeMb} MB, ${rendered.nativeShortResult.clipDuration}s). Uploading to YouTube Shorts...`);
+        } else {
+          console.log('[CloudDaily] Building 9:16 Viral YouTube Short teaser to drive subscribers to the full episode...');
+          const shortPack = await generateViralShortTeaser({
+            masterVideoPath: rendered.videoPath,
+            cleanShots: rendered.cleanShots || [],
+            mixedAudioPath: rendered.mixedAudioPath || '',
+            masterSrtPath: rendered.srtPath || '',
+            project,
+            workDir: rendered.renderDir,
+            fullVideoUrl: ytResult.youtubeUrl,
+            totalDurationSec: durationSeconds
+          });
+          shortVideoPath = shortPack.shortVideoPath;
+          shortSrtPath = shortPack.shortSrtPath || null;
+          shortMetadata = shortPack.shortMetadata;
+        }
+
         shortYtResult = await uploadVideoToYouTube({
-          videoPath: shortPack.shortVideoPath,
+          videoPath: shortVideoPath,
           thumbnailPath: null,
-          srtPath: shortPack.shortSrtPath || null,
-          metadata: shortPack.shortMetadata
+          srtPath: shortSrtPath,
+          metadata: shortMetadata
         });
         console.log(`[CloudDaily] UPLOADED VIRAL YOUTUBE SHORT! Watch: ${shortYtResult.youtubeUrl}`);
       } catch (shortErr) {

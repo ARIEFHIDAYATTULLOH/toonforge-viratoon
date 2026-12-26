@@ -177,7 +177,7 @@ export function renderTransparentOverlayAtTime(
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 0, W, H);
 
-    ctx.translate(W / 2, H * 0.46);
+    ctx.translate(W / 2, H * 0.30);
     ctx.scale(pop, pop);
 
     ctx.font = `700 84px ${style.fontFamily}`;
