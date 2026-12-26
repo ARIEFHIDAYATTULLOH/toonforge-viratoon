@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798308687624",
+      "createdAt": "2026-12-26T18:11:27.624Z",
+      "topicId": "kids-giant-kite-ride",
+      "title": "Bram’s Dragon Kite Is Eating The Cloud Kingdom!",
+      "niche": "bedtime-adventure",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "wild-experiment",
+      "leadCharacter": "bram-bear",
+      "sideCharacter": "zuzu-cat",
+      "musicMood": "whimsical-marimba",
+      "musicSeed": 2478031516,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 71.29,
+      "youtubeVideoId": "V7a7ydYZcTE",
+      "youtubeUrl": "https://www.youtube.com/watch?v=V7a7ydYZcTE",
+      "shortYoutubeVideoId": "rPsRWKrrb4s",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=rPsRWKrrb4s"
+    },
+    {
       "id": "cloud_1798306835804",
       "createdAt": "2026-12-26T17:40:35.804Z",
       "topicId": "kids-llama-haircut",
