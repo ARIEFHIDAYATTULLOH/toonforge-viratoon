@@ -170,10 +170,39 @@ async function generateViaGeminiFreeImage(prompt, geminiApiKey) {
   };
 }
 
+function sanitizeCfAccountId(raw) {
+  const s = String(raw || '').trim();
+  const hexMatch = s.match(/[a-f0-9]{32}/i);
+  if (hexMatch) return hexMatch[0];
+  return s.replace(/[\r\n\t\s]+/g, '');
+}
+
+function sanitizeCfApiToken(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  // If user pasted a curl snippet or "Authorization: Bearer <token>", extract the token cleanly
+  const bearerMatch = s.match(/Bearer\s+([A-Za-z0-9._-]{20,})/i);
+  if (bearerMatch) return bearerMatch[1];
+  // If user pasted multi-line text, pick the cleanest token-like line (Cloudflare API tokens are ~40 chars of [A-Za-z0-9_-])
+  const lines = s
+    .split(/[\r\n]+/)
+    .map((l) => l.trim().replace(/^["']|["']$/g, ''))
+    .filter(Boolean);
+  if (lines.length === 1) {
+    return lines[0].replace(/\s+/g, '');
+  }
+  const exactTokenLine = lines.find((l) => /^[A-Za-z0-9_-]{32,64}$/.test(l));
+  if (exactTokenLine) return exactTokenLine;
+  // Otherwise join wrapped lines (e.g., copy-paste wrapped across 2 lines in terminal/browser)
+  return lines.join('').replace(/[\r\n\t\s]+/g, '');
+}
+
 // Tier 0 BEST FREE DAILY QUOTA (10,000 Free Neurons/day = ~200+ FLUX 3D Pixar images EVERY DAY, $0 forever, no credit card!):
 // Cloudflare Workers AI with 3 free 3D-capable models + automatic retry backoff so transient bursts NEVER drop to 2D!
 async function generateViaCloudflareFlux(prompt, cfAccountId, cfApiToken) {
-  if (!cfAccountId || !cfApiToken) throw new Error('No Cloudflare Workers AI credentials');
+  const cleanAccId = sanitizeCfAccountId(cfAccountId);
+  const cleanToken = sanitizeCfApiToken(cfApiToken);
+  if (!cleanAccId || !cleanToken) throw new Error('No Cloudflare Workers AI credentials');
   const models = [
     { id: '@cf/black-forest-labs/flux-1-schnell', body: { prompt, steps: 4 }, label: 'Cloudflare FLUX.1-schnell 3D Pixar' },
     { id: '@cf/leonardo/lucid-origin', body: { prompt, width: 1120, height: 640, steps: 20 }, label: 'Cloudflare Lucid-Origin 3D Pixar' },
@@ -182,13 +211,13 @@ async function generateViaCloudflareFlux(prompt, cfAccountId, cfApiToken) {
 
   const errs = [];
   for (const m of models) {
-    const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId.trim())}/ai/run/${m.id}`;
+    const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cleanAccId)}/ai/run/${m.id}`;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await fetch(url, {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${cfApiToken.trim()}`,
+            Authorization: `Bearer ${cleanToken}`,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify(m.body),

@@ -69,6 +69,7 @@ export async function renderPixarCinemaMaster({
   fps = 24,
   durationSeconds,
   enableAiVideo = true,
+  require3dAi = false,
   hfToken = '',
   cfAccountId = '',
   cfApiToken = '',
@@ -203,6 +204,11 @@ export async function renderPixarCinemaMaster({
   // CONSISTENCY GUARANTEE: If any shot hit free public quota, reuse an existing real 3D Pixar shot from THIS episode
   // with fresh camera framing (NEVER drop abruptly into flat 2D vector drawings mid-video!).
   const goodAssets = resolvedAssets.filter((a) => a.vidPath || a.imgPath);
+  if (require3dAi && goodAssets.length === 0) {
+    throw new Error(
+      'Fail-fast: 0 real 3D Pixar images generated (check CF_ACCOUNT_ID / CF_API_TOKEN formatting in GitHub Secrets). Refusing to waste time rendering 2D fallback as 3D.'
+    );
+  }
   if (goodAssets.length > 0) {
     for (let i = 0; i < resolvedAssets.length; i++) {
       if (!resolvedAssets[i].imgPath && !resolvedAssets[i].vidPath) {

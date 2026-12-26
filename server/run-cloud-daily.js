@@ -133,6 +133,7 @@ async function main() {
     fps: 24,
     durationSeconds,
     enableAiVideo: renderEngine !== 'pixar-ai-image',
+    require3dAi: Boolean(cfAccountId && cfApiToken),
     hfToken,
     cfAccountId,
     cfApiToken,
