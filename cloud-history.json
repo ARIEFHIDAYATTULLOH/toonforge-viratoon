@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798306835804",
+      "createdAt": "2026-12-26T17:40:35.804Z",
+      "topicId": "kids-llama-haircut",
+      "title": "Bibi the Bunny's Rainbow Haircut Disaster in the Clouds!",
+      "niche": "hidden-history",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "mystery-whodunit",
+      "leadCharacter": "kiki-bunny",
+      "sideCharacter": "zuzu-cat",
+      "musicMood": "cozy-adventure",
+      "musicSeed": 2192085000,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 75.26,
+      "youtubeVideoId": "VBLphr7fiB0",
+      "youtubeUrl": "https://www.youtube.com/watch?v=VBLphr7fiB0",
+      "shortYoutubeVideoId": "cjxAw6HcL7U",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=cjxAw6HcL7U"
+    },
+    {
       "id": "cloud_1798274121358",
       "createdAt": "2026-12-26T08:35:21.358Z",
       "topicId": "kids-giant-bubble-bus",
