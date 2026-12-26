@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798274121358",
+      "createdAt": "2026-12-26T08:35:21.358Z",
+      "topicId": "kids-giant-bubble-bus",
+      "title": "The Giant Bubble That Won't Pop!",
+      "niche": "science-fable",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "rival-to-friends",
+      "leadCharacter": "bram-bear",
+      "sideCharacter": "zuzu-cat",
+      "musicMood": "retro-swing",
+      "musicSeed": 2200202803,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 34.07,
+      "youtubeVideoId": "LuZc0iOC4f4",
+      "youtubeUrl": "https://www.youtube.com/watch?v=LuZc0iOC4f4",
+      "shortYoutubeVideoId": "4_Ga4KYJ5qM",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=4_Ga4KYJ5qM"
+    },
+    {
       "id": "cloud_1798140838367",
       "createdAt": "2026-12-24T19:33:58.367Z",
       "topicId": "kids-snowball-bowling",
