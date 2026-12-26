@@ -47,23 +47,25 @@ Locked Cast (KEEP THE SAME 2 FRIENDS ALL EPISODE):
 Channel Name: ${project.brand.channelName}
 Number of Story Scenes: ${storyScenes.length}
 
-CRITICAL VIRAL RETENTION & YPP ORIGINALITY RULES:
-1. 0-SECOND COLD-OPEN HOOK (introNarration): NEVER start with a boring "Welcome to our channel!" Start IN MEDIAS RES with an immediate funny curiosity gap or visual shock (e.g. "[NARRATOR] Wait—how did ${leadName} turn a tiny snack into a flying rocket?! [LEAD] Uh-oh, ${sideName}... don't press the red button!").
+CRITICAL VIRAL RETENTION, CONVERSION & YPP ORIGINALITY RULES:
+1. 5-SECOND COLD-OPEN HOOK (introNarration): NEVER say "Welcome to our channel!" Keep introNarration ultra-snappy (10 to 15 words ONLY!) starting IN MEDIAS RES with an instant hilarious shock or curiosity question (e.g. "[NARRATOR] Wait—did ${leadName} just turn a snowman into a giant bowling ball?!").
 2. MULTI-CHARACTER VOICE ACTING: Every single story scene MUST include lively back-and-forth dialogue using exact speaker tags [NARRATOR], [LEAD], and [SIDE] (2 to 3 speaker turns per scene) so the cartoon feels genuinely alive with real character banter!
-3. ONE SINGLE CONTINUOUS STORY ARC: Scene 1 -> Escalating Funny Chaos -> Surprising Plot Twist around middle -> Interactive viewer beat ("Quick, guess what happens before the countdown ends!") -> Clever Teamwork Climax -> Satisfying Punchline Ending.
-4. 100% UNIQUE CHAPTER TITLES: Every chapterTitle must be specific to THIS exact story's plot beats — never generic filler titles.
-5. HIGH-CTR MOBILE TITLE: Make "viralTitle" punchy, emotional, curiosity-driven, and under 65 characters (no spammy filler).
-6. NATURAL SPOKEN ENGLISH: Warm, funny, expressive, zero robotic repetition, zero ALL-CAPS spam in dialogue.
+3. PEAK MID-ROLL LIKE & SUBSCRIBE CHALLENGE (Scene index 3 / 4th story scene, ~2:00 mark): Right at the funniest cliffhanger/twist, weave ONE super fun, natural in-character line inviting viewers to hit LIKE and SUBSCRIBE right now (e.g. "[LEAD] Quick—tap LIKE in three seconds if you think we'll dodge it, and SUBSCRIBE to cheer us on!"). Do NOT make it robotic; make it playful and exciting!
+4. ONE SINGLE CONTINUOUS STORY ARC: Scene 1 -> Escalating Funny Chaos -> Surprising Plot Twist -> Peak Interactive Challenge -> Clever Teamwork Climax -> Satisfying Punchline Ending.
+5. 100% UNIQUE CHAPTER TITLES: Every chapterTitle must be specific to THIS exact story's plot beats — never generic filler titles.
+6. HIGH-CTR MOBILE TITLE & THUMBNAIL VISUAL: Make "viralTitle" punchy, emotional, curiosity-driven, and under 65 characters. Make "thumbnailVisual" an EXTREME DRAMATIC CLOSE-UP of the characters with giant wide-eyed shocked/laughing expressions reacting to the oversized absurd story object (e.g. giant melting pizza, runaway bowling snowman, giant rainbow bubble) so people MUST click!
+7. NATURAL SPOKEN ENGLISH: Warm, funny, expressive, zero robotic repetition, zero ALL-CAPS spam in dialogue.
 
 Return ONLY valid JSON matching this exact shape:
 {
   "viralTitle": "Punchy curiosity-driven animated comedy title under 65 chars",
   "subtitle": "Warm playful 1-line premise under 70 chars",
-  "thumbnailHeadline": "2 to 4 bold uppercase words (max 22 chars, e.g. GIANT MISTAKE?!)",
+  "thumbnailHeadline": "2 to 3 giant bold uppercase words ONLY (max 16 chars, e.g. IT EXPLODED?!)",
+  "thumbnailVisual": "20 to 28 vivid visual words for a viral YouTube thumbnail: extreme close-up of the main characters with HUGE shocked/laughing Pixar faces reacting to the gigantic dramatic story object in vivid action lighting",
   "shortsHook": "3 to 5 bold uppercase words for vertical YouTube Short teaser (e.g. WAIT FOR THE ENDING!!)",
   "introVisual": "18 to 26 vivid visual words describing the opening 3D Pixar shot showing the EXACT main characters AND the key story subject (e.g. giant green T-Rex, giant pancake, etc.)",
   "outroVisual": "18 to 26 vivid visual words describing the happy 3D Pixar celebration shot of the main characters together at the end",
-  "introNarration": "22 to 32 words cold-open hook using [NARRATOR] and [LEAD] tags",
+  "introNarration": "10 to 15 words ultra-snappy 5-second cold-open hook using [NARRATOR] or [LEAD]",
   "outroNarration": "${outroRule} (use [LEAD] and [NARRATOR] tags)",
   "scenes": [
     {
@@ -71,7 +73,7 @@ Return ONLY valid JSON matching this exact shape:
       "calloutBadge": "1 to 3 short uppercase words",
       "visualShotA": "18 to 26 vivid visual words for the FIRST camera shot of this scene showing the exact story subjects, characters, and funny action happening right now",
       "visualShotB": "18 to 26 vivid visual words for a SECOND contrasting close-up or reaction camera shot of this exact same scene showing the funniest punchline or character reaction",
-      "narration": "46 to 64 words lively multi-character script using [NARRATOR], [LEAD], and [SIDE] tags"
+      "narration": "48 to 66 words lively multi-character script using [NARRATOR], [LEAD], and [SIDE] tags"
     }
   ]
 }
@@ -299,6 +301,10 @@ export async function enhanceProjectWithFreeAI({
     ...project,
     title: typeof parsed.viralTitle === 'string' && parsed.viralTitle.trim() ? parsed.viralTitle.trim() : project.title,
     subtitle: typeof parsed.subtitle === 'string' && parsed.subtitle.trim() ? parsed.subtitle.trim() : project.subtitle,
+    thumbnailVisual:
+      typeof parsed.thumbnailVisual === 'string' && parsed.thumbnailVisual.trim().length > 10
+        ? parsed.thumbnailVisual.trim()
+        : undefined,
     shortsHook:
       typeof parsed.shortsHook === 'string' && parsed.shortsHook.trim()
         ? parsed.shortsHook.trim().toUpperCase().slice(0, 34)

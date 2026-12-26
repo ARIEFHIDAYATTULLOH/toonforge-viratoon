@@ -142,7 +142,12 @@ async function main() {
     }
   });
 
-  console.log(`[CloudDaily] Master MP4 built: ${rendered.videoPath} (${rendered.sizeMb} MB)`);
+  console.log(`[CloudDaily] Master MP4 built: ${rendered.videoPath} (${rendered.sizeMb} MB) | Real 3D Pixar Shots: ${rendered.aiImageClipsCount ?? 'n/a'}`);
+
+  // ANTI-BAIT-AND-SWITCH GUARD: Never silently upload a 2D SVG fallback disguised as a "3D Cartoon" when Cloudflare/HF is configured!
+  if ((cfAccountId || hfToken) && rendered.aiImageClipsCount === 0) {
+    throw new Error('Aborting upload: 0 real 3D Pixar images generated (Cloudflare/HF temporarily unavailable). Refusing to publish 2D fallback as 3D Cartoon.');
+  }
 
   // Save latest artifact copy in predictable folder for GitHub Actions artifact upload
   const latestDir = path.resolve(process.cwd(), 'outputs', 'cloud-latest');

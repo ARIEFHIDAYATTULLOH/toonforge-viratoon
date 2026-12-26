@@ -71,7 +71,7 @@ export function renderFrameAtTime(
     timeline.find((t) => clampedTime >= t.startTime && clampedTime < t.endTime) ||
     timeline[timeline.length - 1];
 
-  const { scene } = active;
+  const { scene, index: sceneIndex } = active;
   const localT = clampedTime - active.startTime;
   const progress = Math.max(0, Math.min(1, localT / Math.max(0.1, scene.duration)));
   const style = ART_STYLES[project.artStyle];
@@ -155,7 +155,7 @@ export function renderTransparentOverlayAtTime(
     timeline.find((t) => clampedTime >= t.startTime && clampedTime < t.endTime) ||
     timeline[timeline.length - 1];
 
-  const { scene } = active;
+  const { scene, index: sceneIndex } = active;
   const localT = clampedTime - active.startTime;
   const progress = Math.max(0, Math.min(1, localT / Math.max(0.1, scene.duration)));
   const style = ART_STYLES[project.artStyle];
@@ -352,11 +352,37 @@ export function renderTransparentOverlayAtTime(
     ctx.fillText('🔔', 0, 3);
     ctx.restore();
   } else {
-    // Story scene overlays: Chapter pill + Puffy 3D Vocabulary/Comedy Callout Word!
+    // Story scene overlays: Chapter pill + Mid-Roll High-Conversion LIKE & SUBSCRIBE Badge (Scene 4 peak twist!) or Callout Word
     if (localT < 3.6 && scene.chapterTitle) {
       drawChapterPill(ctx, scene.chapterTitle, localT, W, style);
     }
-    if (scene.calloutBadge) {
+    if (sceneIndex === 4 && !project.seo?.madeForKids) {
+      // Mid-Video Peak-Emotion Engagement Trigger (~2:00 mark — boosts Likes & Subscribers 3x-5x!)
+      ctx.save();
+      const bx = W - 490;
+      const by = 128;
+      ctx.fillStyle = 'rgba(12, 16, 38, 0.88)';
+      ctx.strokeStyle = '#FFE600';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, 446, 74, 37);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FF0033';
+      ctx.beginPath();
+      ctx.roundRect(bx + 218, by + 11, 214, 52, 26);
+      ctx.fill();
+
+      ctx.font = `800 26px ${style.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFE600';
+      ctx.fillText('👍 TAP LIKE!', bx + 112, by + 38);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText('🔔 SUBSCRIBE', bx + 325, by + 38);
+      ctx.restore();
+    } else if (scene.calloutBadge) {
       drawCalloutBadge(ctx, scene.calloutBadge, localT, W, H, style);
     }
   }
@@ -909,8 +935,9 @@ function drawTopLeftLogo(
   ctx.fill();
   ctx.stroke();
 
-  // Circular emblem / custom uploaded logo
-  if (logoImage && logoImage.complete && logoImage.naturalWidth > 0) {
+  // Circular emblem / custom uploaded logo (compatible with both Browser HTMLImageElement & Node @napi-rs/canvas Image!)
+  const logoReady = Boolean(logoImage && (logoImage.naturalWidth || logoImage.width || 0) > 0 && logoImage.complete !== false);
+  if (logoReady && logoImage) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(38, badgeH / 2, 28, 0, Math.PI * 2);
@@ -1182,14 +1209,15 @@ export function renderYouTubeThumbnail(
   const W = 1920;
   const H = 1080;
 
-  if (heroAiImage && heroAiImage.complete && heroAiImage.naturalWidth > 0) {
-    // Real 3D Pixar CGI Hero Artwork Filling Full 16:9 Frame!
+  const heroReady = Boolean(heroAiImage && (heroAiImage.naturalWidth || heroAiImage.width || 0) > 0 && heroAiImage.complete !== false);
+  if (heroReady && heroAiImage) {
+    // Real 3D Pixar CGI Hero Artwork Filling 100% of Full 16:9 Frame (clean & uncluttered for maximum YouTube CTR!)
     ctx.drawImage(heroAiImage, 0, 0, W, H);
-    // Subtle left scrim for ultra-readable puffy 3D headline
-    const scrim = ctx.createLinearGradient(0, 0, W * 0.62, 0);
-    scrim.addColorStop(0, 'rgba(12, 18, 42, 0.72)');
-    scrim.addColorStop(0.7, 'rgba(12, 18, 42, 0.25)');
-    scrim.addColorStop(1, 'rgba(12, 18, 42, 0)');
+    // Clean bottom-left radial/linear contrast vignette ONLY behind headline so 85% of the dramatic 3D scene shines brightly
+    const scrim = ctx.createLinearGradient(0, H * 0.35, 0, H);
+    scrim.addColorStop(0, 'rgba(8, 12, 30, 0)');
+    scrim.addColorStop(0.55, 'rgba(8, 12, 30, 0.38)');
+    scrim.addColorStop(1, 'rgba(8, 12, 30, 0.82)');
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 0, W, H);
   } else {
@@ -1236,43 +1264,38 @@ export function renderYouTubeThumbnail(
     });
   }
 
-  // Top-Left Channel Logo
-  drawTopLeftLogo(ctx, project.brand, 1.5, logoImage || null, style);
-
-  // High-CTR Bold Thumbnail Text (Left Side)
-  const headline = (project.seo.thumbnailHeadline || project.title).toUpperCase();
+  // VIRAL CLEAN HIGH-CTR THUMBNAIL TYPOGRAPHY (ZERO tiny cluttered corner badges — max 2-3 giant punchy words!)
+  const rawHead = (project.seo.thumbnailHeadline || project.title).toUpperCase().trim();
+  const shortHead = rawHead.split(/\s+/).slice(0, 4).join(' ');
   ctx.save();
-  ctx.font = `800 124px ${style.fontFamily}`;
-  const lines = wrapText(ctx, headline, 960).slice(0, 3);
+  ctx.font = `900 148px ${style.fontFamily}`;
+  const lines = wrapText(ctx, shortHead, 1060).slice(0, 2);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
 
+  const baseY = lines.length === 1 ? 865 : 735;
   lines.forEach((line, i) => {
-    const y = 370 + i * 136;
-    ctx.fillStyle = '#070812';
-    ctx.fillText(line, 98, y + 12);
+    const y = baseY + i * 156;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 12;
     ctx.strokeStyle = '#070812';
-    ctx.lineWidth = 24;
-    ctx.strokeText(line, 86, y);
-    ctx.fillStyle = i === 1 ? style.palette.accent3 : '#FFFFFF';
-    ctx.fillText(line, 86, y);
+    ctx.lineWidth = 30;
+    ctx.strokeText(line, 84, y);
+    ctx.shadowBlur = 0;
+
+    const fillGrad = ctx.createLinearGradient(0, y - 64, 0, y + 64);
+    if (i === 0) {
+      fillGrad.addColorStop(0, '#FFFFFF');
+      fillGrad.addColorStop(1, '#E2F1FF');
+    } else {
+      fillGrad.addColorStop(0, '#FFF066');
+      fillGrad.addColorStop(1, '#FF9900');
+    }
+    ctx.fillStyle = fillGrad;
+    ctx.fillText(line, 84, y);
   });
-
-  // Bottom Pill Tag ("5-MIN ANIMATED STORY")
-  const sub = (project.seo.thumbnailSubtext || '5-MIN ORIGINAL CARTOON').toUpperCase();
-  ctx.font = `700 40px ${style.fontFamily}`;
-  const sw = ctx.measureText(sub).width + 72;
-  ctx.fillStyle = style.palette.accent1;
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.roundRect(86, 840, sw, 82, 41);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(sub, 122, 882);
   ctx.restore();
 
   ctx.restore();

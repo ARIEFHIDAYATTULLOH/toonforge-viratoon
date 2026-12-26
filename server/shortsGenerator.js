@@ -234,16 +234,14 @@ function renderShortsOverlayPng({ outPath, hookText, channelName, episodeTitle }
   ctx.fill();
   ctx.stroke();
 
-  const line1 = `▶ WATCH FULL 5-MIN EPISODE ON ${String(channelName || 'VIRATOON').toUpperCase()}!`;
+  const line1 = `👍 LIKE IF YOU LAUGHED!  •  🔔 SUBSCRIBE!`;
   setFitFont(ctx, line1, 800, 30, 18, innerMaxW, font);
   ctx.fillStyle = '#FFE600';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(line1, cardCx, cardY + 54);
 
-  const rawEp = String(episodeTitle || 'New 3D Cartoon').trim();
-  const trimmedEp = rawEp.length > 34 ? `${rawEp.slice(0, 33)}…` : rawEp;
-  const line2 = `"${trimmedEp}" • LIKE & SUBSCRIBE!`;
+  const line2 = `▶ WATCH FULL 5-MIN EPISODE ON ${String(channelName || 'VIRATOON').toUpperCase()}!`;
   setFitFont(ctx, line2, 700, 26, 16, innerMaxW, font);
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(line2, cardCx, cardY + 112);

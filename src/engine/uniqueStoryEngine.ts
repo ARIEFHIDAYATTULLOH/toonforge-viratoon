@@ -1088,7 +1088,7 @@ function buildFunnyKidsScenes(params: {
     id: 'scene-intro',
     type: 'intro',
     chapterTitle: 'Intro',
-    duration: 12,
+    duration: 5.5,
     background: lockedBg,
     camera: 'zoom-in',
     transition: 'cross-fade',
@@ -1099,7 +1099,7 @@ function buildFunnyKidsScenes(params: {
     sideEmotion: 'excited',
     leadPose: 'wave',
     sidePose: 'wave',
-    narration: `Hi friends, welcome back to ${channelName}! Today we have a fun five-minute story for you: ${topic.title}.`,
+    narration: `Wait until you see what happens in ${topic.title}!`,
     prop: pickProp(0),
     sfxCue: 'fanfare'
   };
@@ -1129,7 +1129,7 @@ function buildFunnyKidsScenes(params: {
     id: 'scene-outro',
     type: 'outro',
     chapterTitle: 'Like & Subscribe',
-    duration: 22,
+    duration: 18,
     background: lockedBg,
     camera: 'zoom-out',
     transition: 'cross-fade',

@@ -171,43 +171,102 @@ async function generateViaGeminiFreeImage(prompt, geminiApiKey) {
 }
 
 // Tier 0 BEST FREE DAILY QUOTA (10,000 Free Neurons/day = ~200+ FLUX 3D Pixar images EVERY DAY, $0 forever, no credit card!):
-// Cloudflare Workers AI (@cf/black-forest-labs/flux-1-schnell)
+// Cloudflare Workers AI with 3 free 3D-capable models + automatic retry backoff so transient bursts NEVER drop to 2D!
 async function generateViaCloudflareFlux(prompt, cfAccountId, cfApiToken) {
   if (!cfAccountId || !cfApiToken) throw new Error('No Cloudflare Workers AI credentials');
-  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId.trim())}/ai/run/@cf/black-forest-labs/flux-1-schnell`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${cfApiToken.trim()}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      prompt,
-      steps: 4
-    }),
-    signal: AbortSignal.timeout(45000)
-  });
-  if (!res.ok) {
-    throw new Error(`CF-FLUX HTTP ${res.status}: ${(await res.text()).slice(0, 120)}`);
+  const models = [
+    { id: '@cf/black-forest-labs/flux-1-schnell', body: { prompt, steps: 4 }, label: 'Cloudflare FLUX.1-schnell 3D Pixar' },
+    { id: '@cf/leonardo/lucid-origin', body: { prompt, width: 1120, height: 640, steps: 20 }, label: 'Cloudflare Lucid-Origin 3D Pixar' },
+    { id: '@cf/bytedance/stable-diffusion-xl-lightning', body: { prompt, num_steps: 6 }, label: 'Cloudflare SDXL-Lightning 3D Pixar' }
+  ];
+
+  const errs = [];
+  for (const m of models) {
+    const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId.trim())}/ai/run/${m.id}`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cfApiToken.trim()}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(m.body),
+          signal: AbortSignal.timeout(55000)
+        });
+        if (!res.ok) {
+          const errTxt = (await res.text()).slice(0, 140);
+          errs.push(`${m.id} HTTP ${res.status}: ${errTxt}`);
+          if (res.status === 401 || res.status === 403) {
+            throw new Error(`CF auth failed (${res.status}): ${errTxt}`);
+          }
+          if ((res.status === 429 || res.status >= 500) && attempt === 0) {
+            await new Promise((r) => setTimeout(r, 2500));
+            continue;
+          }
+          break;
+        }
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          const data = await res.json();
+          const b64 = data?.result?.image;
+          if (!b64) {
+            errs.push(`${m.id} empty image JSON`);
+            break;
+          }
+          return {
+            buffer: Buffer.from(b64, 'base64'),
+            ext: 'jpg',
+            provider: `${m.label} (Free Daily Tier)`
+          };
+        }
+        const buf = Buffer.from(await res.arrayBuffer());
+        if (buf.length < 5000) {
+          errs.push(`${m.id} tiny buffer`);
+          break;
+        }
+        return {
+          buffer: buf,
+          ext: ct.includes('png') ? 'png' : 'jpg',
+          provider: `${m.label} (Free Daily Tier)`
+        };
+      } catch (e) {
+        if (String(e.message).startsWith('CF auth failed')) throw e;
+        errs.push(`${m.id}: ${e.message}`);
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 2200));
+      }
+    }
   }
-  const ct = res.headers.get('content-type') || '';
-  if (ct.includes('application/json')) {
-    const data = await res.json();
-    const b64 = data?.result?.image;
-    if (!b64) throw new Error('CF-FLUX returned empty image');
-    return {
-      buffer: Buffer.from(b64, 'base64'),
-      ext: 'jpg',
-      provider: 'Cloudflare FLUX.1-schnell 3D Pixar (Free Daily Tier)'
-    };
+  throw new Error(errs.join(' | '));
+}
+
+// Dedicated High-CTR 3D Pixar Thumbnail Generator (extreme expressive close-up + absurd story object!)
+export async function generatePixarThumbnailImage({
+  prompt,
+  seed = 777,
+  hfToken = '',
+  cfAccountId = '',
+  cfApiToken = ''
+}) {
+  const hashKey = crypto.createHash('md5').update(`thumb|${prompt}|${seed}`).digest('hex').slice(0, 14);
+  const outPath = path.join(AI_CACHE_DIR, `thumb_${hashKey}.jpg`);
+  if (fs.existsSync(outPath) && fs.statSync(outPath).size > 5000) {
+    return outPath;
   }
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length < 5000) throw new Error('CF-FLUX returned tiny buffer');
-  return {
-    buffer: buf,
-    ext: ct.includes('png') ? 'png' : 'jpg',
-    provider: 'Cloudflare FLUX.1-schnell 3D Pixar (Free Daily Tier)'
-  };
+  let generated = null;
+  if (cfAccountId && cfApiToken) {
+    try {
+      generated = await generateViaCloudflareFlux(prompt, cfAccountId, cfApiToken);
+    } catch {}
+  }
+  if (!generated && hfToken && hfToken.trim()) {
+    try {
+      generated = await generateViaHfRouter(prompt, seed, hfToken);
+    } catch {}
+  }
+  if (!generated) return null;
+  fs.writeFileSync(outPath, generated.buffer);
+  return outPath;
 }
 
 // Tier 1 Fastest Free API: Official HuggingFace Inference Router (requires free HF token with "Inference Providers" permission!)

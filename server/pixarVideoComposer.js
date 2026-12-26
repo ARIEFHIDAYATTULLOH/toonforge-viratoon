@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
-import { generatePixarAssetsForScene } from './pixarAiService.js';
+import { generatePixarAssetsForScene, generatePixarThumbnailImage } from './pixarAiService.js';
 
 // Register crisp bold fonts on Linux Cloud (Ubuntu GitHub Actions) so 3D titles & overlays look razor-sharp!
 const LINUX_FONT_CANDIDATES = [
@@ -101,8 +101,6 @@ export async function renderPixarCinemaMaster({
     try {
       const b64 = project.brand.logoDataUrl.split(',')[1];
       logoImg = await loadImage(Buffer.from(b64, 'base64'));
-      logoImg.complete = true;
-      logoImg.naturalWidth = logoImg.width;
     } catch {
       logoImg = null;
     }
@@ -162,7 +160,10 @@ export async function renderPixarCinemaMaster({
     // Only attempt slow AI video on primary shot A when enabled; shot B uses blazing-fast 3D Pixar FLUX + 2.5D camera cut
     const wantVideoForShot = enableAiVideo && shot.subShotIndex === 0;
 
-    if ((!imgPath || (wantVideoForShot && !vidPath)) && poolConsecutiveFailures < 3) {
+    if ((!imgPath || (wantVideoForShot && !vidPath)) && poolConsecutiveFailures < 6) {
+      if (sIdx > 0 && cfAccountId && cfApiToken) {
+        await new Promise((r) => setTimeout(r, 650));
+      }
       try {
         const gen = await generatePixarAssetsForScene({
           scene: sc,
@@ -211,15 +212,27 @@ export async function renderPixarCinemaMaster({
     }
   }
 
-  // 2. Render 1280x720 High-CTR Thumbnail using Real 3D Pixar Hero Image!
-  onProgress?.({ stage: 'thumbnail', percent: 52, message: 'Mastering 3D Pixar YouTube thumbnail & SEO pack...' });
-  const heroAsset = resolvedAssets[1] || resolvedAssets[0];
-  let heroImg = null;
-  if (heroAsset?.imgPath && fs.existsSync(heroAsset.imgPath)) {
+  // 2. Render 1280x720 High-CTR Thumbnail using DEDICATED Dramatic 3D Pixar Close-Up Hero Artwork!
+  onProgress?.({ stage: 'thumbnail', percent: 52, message: 'Mastering high-CTR 3D Pixar YouTube thumbnail & SEO pack...' });
+  let dedicatedThumbPath = null;
+  if (project.thumbnailVisual && (cfAccountId || hfToken)) {
     try {
-      heroImg = await loadImage(heroAsset.imgPath);
-      heroImg.complete = true;
-      heroImg.naturalWidth = heroImg.width;
+      const thumbPrompt = `Extreme dramatic YouTube thumbnail 3D Pixar Disney movie poster frame: ${project.thumbnailVisual}, ultra-vibrant colors, giant expressive wide-eyed face, dramatic cinematic rim lighting, shallow depth of field, NO TEXT, NO WORDS, NO WATERMARK`;
+      dedicatedThumbPath = await generatePixarThumbnailImage({
+        prompt: thumbPrompt,
+        seed: (project.musicSeed || 777) + 99,
+        hfToken,
+        cfAccountId,
+        cfApiToken
+      });
+    } catch {}
+  }
+  const heroAsset = resolvedAssets[2] || resolvedAssets[1] || resolvedAssets[0];
+  const thumbSourcePath = dedicatedThumbPath || heroAsset?.imgPath;
+  let heroImg = null;
+  if (thumbSourcePath && fs.existsSync(thumbSourcePath)) {
+    try {
+      heroImg = await loadImage(thumbSourcePath);
     } catch {}
   }
   const thumbCanvas = createCanvas(1280, 720);
@@ -539,6 +552,7 @@ export async function renderPixarCinemaMaster({
     srtPath,
     mixedAudioPath,
     cleanShots: resolvedAssets,
+    aiImageClipsCount,
     sizeMb,
     usedEngine: `${usedEngine} • ${aiImageClipsCount}/${visualShotsPlan.length} Pixar 3D AI Shots (${aiVideoClipsCount} Motion Video)`,
     videoUrl: `/outputs/${renderId}/video.mp4`,
