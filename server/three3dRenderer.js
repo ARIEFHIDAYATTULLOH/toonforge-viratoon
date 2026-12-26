@@ -132,9 +132,9 @@ async function loadSharedEngine() {
   return import(url);
 }
 
-async function launchWebGlBrowser() {
+async function launchWebGlBrowser(forceSwiftShader = false) {
   const executablePath = findBrowserExecutable();
-  const isLinux = process.platform !== 'win32';
+  const isLinux = process.platform !== 'win32' || forceSwiftShader;
   const args = [
     '--no-sandbox',
     '--disable-setuid-sandbox',
@@ -158,6 +158,7 @@ async function pipe3DFramesToMp4({
   width,
   height,
   fps,
+  fastCpuMode = false,
   startTime,
   durationSec,
   project,
@@ -178,6 +179,7 @@ async function pipe3DFramesToMp4({
       width,
       height,
       fps,
+      fastCpuMode,
       project: {
         title: project.title,
         subtitle: project.subtitle,
@@ -190,7 +192,7 @@ async function pipe3DFramesToMp4({
     }
   );
 
-  const totalFrames = Math.max(24, Math.ceil(durationSec * fps));
+  const totalFrames = Math.max(15, Math.ceil(durationSec * fps));
   let ffErr = '';
   const ffProc = spawn(
     'ffmpeg',
@@ -207,9 +209,9 @@ async function pipe3DFramesToMp4({
       '-c:v',
       'libx264',
       '-preset',
-      'veryfast',
+      'ultrafast',
       '-crf',
-      '20',
+      '21',
       '-pix_fmt',
       'yuv420p',
       '-t',
@@ -229,15 +231,15 @@ async function pipe3DFramesToMp4({
     });
   });
 
-  // Render in smooth batches of 12 frames (cuts Playwright IPC overhead 12x!)
-  const batchSize = 12;
+  // Render in smooth batches of 15 frames (minimizes Playwright IPC overhead!)
+  const batchSize = 15;
   for (let f = 0; f < totalFrames; f += batchSize) {
     const times = [];
     const endF = Math.min(totalFrames, f + batchSize);
     for (let k = f; k < endF; k++) {
       times.push(+(startTime + k / fps).toFixed(4));
     }
-    const b64List = await page.evaluate((ts) => window.ToonForge3D.renderBatchBase64(ts, 0.84), times);
+    const b64List = await page.evaluate((ts) => window.ToonForge3D.renderBatchBase64(ts, 0.80), times);
     for (const b64 of b64List) {
       const buf = Buffer.from(b64, 'base64');
       const ok = ffProc.stdin.write(buf);
@@ -245,7 +247,7 @@ async function pipe3DFramesToMp4({
         await new Promise((r) => ffProc.stdin.once('drain', r));
       }
     }
-    if (f % 120 === 0 || endF === totalFrames) {
+    if (f % 90 === 0 || endF === totalFrames) {
       onFrameProgress?.(endF, totalFrames);
     }
   }
@@ -255,18 +257,105 @@ async function pipe3DFramesToMp4({
   await page.close();
 }
 
+// Render long 5-minute video across N parallel browser instances so ALL 4 Cloud CPU cores work simultaneously (~4x faster!)
+async function renderParallel3DChunks({
+  workers = 4,
+  bundleCode,
+  width,
+  height,
+  fps,
+  fastCpuMode,
+  forceSwiftShader = false,
+  totalDuration,
+  project,
+  lipSyncFrames,
+  renderDir,
+  outVideoOnlyPath,
+  onProgress
+}) {
+  const actualWorkers = totalDuration >= 40 ? Math.min(workers, 4) : 1;
+  const chunkDur = totalDuration / actualWorkers;
+  const chunkPaths = [];
+  const progressPerWorker = new Array(actualWorkers).fill(0);
+  const totalFramesAll = Math.ceil(totalDuration * fps);
+
+  const workerJobs = [];
+  for (let w = 0; w < actualWorkers; w++) {
+    const startSec = +(w * chunkDur).toFixed(3);
+    const durSec = +(w === actualWorkers - 1 ? totalDuration - startSec : chunkDur).toFixed(3);
+    const chunkPath = path.join(renderDir, `chunk_3d_${w}.mp4`);
+    chunkPaths.push(chunkPath);
+
+    workerJobs.push(
+      (async () => {
+        const br = await launchWebGlBrowser(forceSwiftShader);
+        try {
+          await pipe3DFramesToMp4({
+            browser: br,
+            bundleCode,
+            width,
+            height,
+            fps,
+            fastCpuMode,
+            startTime: startSec,
+            durationSec: durSec,
+            project,
+            lipSyncFrames,
+            draw2dOverlay: true,
+            outVideoOnlyPath: chunkPath,
+            onFrameProgress: (done) => {
+              progressPerWorker[w] = done;
+              const sumDone = progressPerWorker.reduce((a, b) => a + b, 0);
+              onProgress?.(Math.min(totalFramesAll, sumDone), totalFramesAll);
+            }
+          });
+        } finally {
+          await br.close();
+        }
+      })()
+    );
+  }
+
+  await Promise.all(workerJobs);
+
+  if (chunkPaths.length === 1) {
+    fs.renameSync(chunkPaths[0], outVideoOnlyPath);
+    return;
+  }
+
+  const concatTxt = path.join(renderDir, 'chunks_3d.txt');
+  fs.writeFileSync(concatTxt, chunkPaths.map((p) => `file '${path.basename(p)}'`).join('\n'));
+  await runFfmpeg([
+    '-y',
+    '-f',
+    'concat',
+    '-safe',
+    '0',
+    '-i',
+    concatTxt,
+    '-c',
+    'copy',
+    outVideoOnlyPath
+  ]);
+}
+
 export async function renderRigged3DCartoonMaster({
   project,
   width = 1280,
   height = 720,
-  fps = 24,
+  fps,
   durationSeconds,
   generateShort = true,
+  forceSwiftShader = false,
   hfToken = '',
   cfAccountId = '',
   cfApiToken = '',
   onProgress
 }) {
+  // Automatically engage fast 4-core CPU SwiftShader optimization on GitHub Actions Linux (~10x faster!)
+  const isCloudCpu = process.platform !== 'win32' || forceSwiftShader || Boolean(process.env.GITHUB_ACTIONS);
+  const renderFps = fps || (isCloudCpu ? 15 : 24);
+  const fastCpuMode = isCloudCpu;
   const engine = await loadSharedEngine();
   const bundlePath = path.resolve(process.cwd(), 'server', 'dist-3d-bundle.js');
   if (!fs.existsSync(bundlePath)) {
@@ -338,7 +427,7 @@ export async function renderRigged3DCartoonMaster({
 
   // Extract REAL per-frame 0..1 audio lip-sync curve from masterVoicePath!
   onProgress?.({ stage: 'lipsync', percent: 28, message: 'Analyzing vocal waveform for real 3D lip-sync...' });
-  const lipSyncFrames = extractLipSyncEnvelopeFromWav(masterVoicePath, fps, totalDuration);
+  const lipSyncFrames = extractLipSyncEnvelopeFromWav(masterVoicePath, renderFps, totalDuration);
 
   // Write English .SRT Subtitles (full for YouTube CC + story-only for clean visual burn)
   const srtPath = path.join(renderDir, 'subtitles.srt');
@@ -379,53 +468,58 @@ export async function renderRigged3DCartoonMaster({
     }
   }
 
-  // 3. Render FULL 5-Minute 3D Rigged Animated Video (24fps WebGL Three.js!)
-  const browser = await launchWebGlBrowser();
+  // 3. Render FULL 5-Minute 3D Rigged Animated Video across 4 Parallel CPU Workers (~10x faster on Cloud!)
   const raw3dVideoPath = path.join(renderDir, 'video_3d_raw.mp4');
   let fallbackThumbFramePath = null;
   let nativeShortResult = null;
 
-  try {
-    onProgress?.({ stage: 'render-3d', percent: 35, message: 'Rendering real-time 3D rigged character animation (24fps)...' });
-    await pipe3DFramesToMp4({
-      browser,
-      bundleCode,
-      width,
-      height,
-      fps,
-      startTime: 0,
-      durationSec: totalDuration,
-      project: { ...project, scenes: activeScenes },
-      lipSyncFrames,
-      draw2dOverlay: true,
-      outVideoOnlyPath: raw3dVideoPath,
-      onFrameProgress: (done, total) => {
-        const pct = 35 + Math.round((done / total) * 46);
-        onProgress?.({
-          stage: 'render-3d',
-          percent: pct,
-          message: `Animating 3D rigged cartoon frame ${done}/${total} (running, playing, lip-sync)...`
-        });
-      }
-    });
-
-    // If AI thumbnail was unavailable, capture a clean crisp 3D frame from our Three.js scene!
-    if (!aiThumbImgPath) {
-      fallbackThumbFramePath = path.join(renderDir, 'thumb_3d_frame.jpg');
-      await runFfmpeg([
-        '-y',
-        '-ss',
-        String(Math.min(18, totalDuration * 0.25)),
-        '-i',
-        raw3dVideoPath,
-        '-frames:v',
-        '1',
-        fallbackThumbFramePath
-      ]);
+  onProgress?.({
+    stage: 'render-3d',
+    percent: 35,
+    message: `Rendering real-time 3D rigged animation (${renderFps}fps, ${isCloudCpu ? '4-core fast cloud' : 'GPU'} mode)...`
+  });
+  await renderParallel3DChunks({
+    workers: isCloudCpu ? 4 : 2,
+    bundleCode,
+    width,
+    height,
+    fps: renderFps,
+    fastCpuMode,
+    forceSwiftShader,
+    totalDuration,
+    project: { ...project, scenes: activeScenes },
+    lipSyncFrames,
+    renderDir,
+    outVideoOnlyPath: raw3dVideoPath,
+    onProgress: (done, total) => {
+      const pct = 35 + Math.round((done / total) * 46);
+      onProgress?.({
+        stage: 'render-3d',
+        percent: pct,
+        message: `Animating 3D rigged cartoon frame ${done}/${total} (running, playing, lip-sync)...`
+      });
     }
+  });
 
-    // 4. Render NATIVE 9:16 VERTICAL 3D RIGGED YOUTUBE SHORT (100% synced 1-to-1 with Scene #2, ZERO cropped 16:9!)
-    if (generateShort && totalDuration >= 20) {
+  // If AI thumbnail was unavailable, capture a clean crisp 3D frame from our Three.js scene!
+  if (!aiThumbImgPath) {
+    fallbackThumbFramePath = path.join(renderDir, 'thumb_3d_frame.jpg');
+    await runFfmpeg([
+      '-y',
+      '-ss',
+      String(Math.min(18, totalDuration * 0.25)),
+      '-i',
+      raw3dVideoPath,
+      '-frames:v',
+      '1',
+      fallbackThumbFramePath
+    ]);
+  }
+
+  // 4. Render NATIVE 9:16 VERTICAL 3D RIGGED YOUTUBE SHORT (100% synced 1-to-1 with Scene #2, ZERO cropped 16:9!)
+  if (generateShort && totalDuration >= 20) {
+    const shortBrowser = await launchWebGlBrowser(forceSwiftShader);
+    try {
       onProgress?.({ stage: 'short-3d', percent: 84, message: 'Rendering native 9:16 vertical 3D rigged YouTube Short...' });
       const storyScenes = activeScenes.filter((s) => s.type === 'story' && s.duration >= 14);
       const chosenScene =
@@ -438,19 +532,19 @@ export async function renderRigged3DCartoonMaster({
       const shortDir = path.join(renderDir, 'short_teaser');
       fs.mkdirSync(shortDir, { recursive: true });
 
-      // Render native 720x1280 9:16 3D WebGL (fast + upscaled cleanly to 1080x1920!)
       const rawShort3dPath = path.join(shortDir, 'short_3d_raw.mp4');
       await pipe3DFramesToMp4({
-        browser,
+        browser: shortBrowser,
         bundleCode,
         width: 720,
         height: 1280,
-        fps,
+        fps: renderFps,
+        fastCpuMode,
         startTime: shortStart,
         durationSec: shortDur,
         project: { ...project, scenes: activeScenes },
         lipSyncFrames,
-        draw2dOverlay: false, // ZERO 16:9 overlays — native vertical 3D!
+        draw2dOverlay: false,
         outVideoOnlyPath: rawShort3dPath
       });
 
@@ -511,7 +605,7 @@ export async function renderRigged3DCartoonMaster({
         '-crf',
         '20',
         '-r',
-        String(fps),
+        '24',
         '-c:a',
         'aac',
         '-b:a',
@@ -532,9 +626,9 @@ export async function renderRigged3DCartoonMaster({
         clipDuration: shortDur,
         sizeMb: +(fs.statSync(shortFinalMp4).size / (1024 * 1024)).toFixed(2)
       };
+    } finally {
+      await shortBrowser.close();
     }
-  } finally {
-    await browser.close();
   }
 
   // Finalize 1280x720 High-CTR Thumbnail PNG

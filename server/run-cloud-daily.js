@@ -133,7 +133,6 @@ async function main() {
           project,
           width,
           height,
-          fps: 24,
           durationSeconds,
           generateShort: autoUploadShort,
           hfToken,

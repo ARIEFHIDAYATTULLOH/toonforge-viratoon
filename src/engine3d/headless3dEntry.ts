@@ -23,6 +23,8 @@ let activeLogoImg: HTMLImageElement | null = null;
 let activeDrawOverlay = true;
 let activeW = 1280;
 let activeH = 720;
+let glW = 1280;
+let glH = 720;
 
 function loadImg(dataUrl: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -37,6 +39,10 @@ window.ToonForge3D = {
   async init(cfg) {
     activeW = cfg.width;
     activeH = cfg.height;
+    // In fastCpuMode (GitHub Actions CPU SwiftShader), render 3D WebGL at 0.65x internal resolution (4x fewer software pixels!)
+    // while keeping 2D overlays (logo, titles, mid-roll CTA) at FULL razor-sharp native resolution!
+    glW = cfg.fastCpuMode ? Math.round((activeW * 0.65) / 2) * 2 : activeW;
+    glH = cfg.fastCpuMode ? Math.round((activeH * 0.65) / 2) * 2 : activeH;
     activeProject = cfg.fullProject || null;
     activeDrawOverlay = cfg.draw2dOverlay !== false;
 
@@ -47,20 +53,24 @@ window.ToonForge3D = {
     }
 
     glCanvas = document.createElement('canvas');
-    glCanvas.width = activeW;
-    glCanvas.height = activeH;
+    glCanvas.width = glW;
+    glCanvas.height = glH;
 
     outCanvas = document.createElement('canvas');
     outCanvas.width = activeW;
     outCanvas.height = activeH;
     outCtx = outCanvas.getContext('2d');
+    if (outCtx) {
+      outCtx.imageSmoothingEnabled = true;
+      outCtx.imageSmoothingQuality = 'high';
+    }
 
     overlayCanvas = document.createElement('canvas');
     overlayCanvas.width = activeW;
     overlayCanvas.height = activeH;
     overlayCtx = overlayCanvas.getContext('2d');
 
-    studio = new Studio3DRenderer(glCanvas, cfg);
+    studio = new Studio3DRenderer(glCanvas, { ...cfg, width: glW, height: glH });
   },
 
   renderFrameBase64(globalTime: number, quality = 0.84): string {

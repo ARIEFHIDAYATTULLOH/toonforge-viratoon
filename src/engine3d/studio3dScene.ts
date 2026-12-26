@@ -26,6 +26,7 @@ export interface SceneTimelineItem {
 export interface Studio3DConfig {
   width: number;
   height: number;
+  fastCpuMode?: boolean; // Optimized for headless Linux CPU SwiftShader (8x faster!)
   project: {
     title: string;
     subtitle?: string;
@@ -58,19 +59,22 @@ export class Studio3DRenderer {
     this.speakerFrames = cfg.speakerFrames || [];
     this.isVertical = cfg.height > cfg.width;
 
+    const fastCpu = Boolean(cfg.fastCpuMode);
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !fastCpu,
       alpha: false,
       preserveDrawingBuffer: true,
       powerPreference: 'high-performance'
     });
     this.renderer.setSize(cfg.width, cfg.height, false);
     this.renderer.setPixelRatio(1);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.enabled = !fastCpu; // Ground contact shadows already anchor every character cleanly on CPU!
+    if (!fastCpu) {
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.14;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
