@@ -1203,8 +1203,9 @@ export function generateUniqueDailyProject(options: UniqueGenerateOptions): Vide
   } else {
     const usedTitles = new Set(options.usedTopicTitles || []);
     const proceduralTopics = createProceduralTopics(rng, usedTitles, seed);
+    const normalizeTitle = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     let candidates = [
-      ...VIRAL_TOPIC_BANK.filter((t) => !usedSet.has(t.id)),
+      ...VIRAL_TOPIC_BANK.filter((t) => !usedSet.has(t.id) && !usedTitles.has(normalizeTitle(t.title))),
       ...proceduralTopics
     ];
     if (options.preferredNiche && options.preferredNiche !== 'any') {
