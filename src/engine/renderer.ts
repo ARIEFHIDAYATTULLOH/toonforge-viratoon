@@ -127,7 +127,7 @@ export function renderFrameAtTime(
   }
 
   // Stylized English Subtitles (skipped when FFmpeg burns live time-synced .SRT captions!)
-  if (!options?.skipSubtitles && project.brand.showSubtitles && scene.narration.trim() && scene.type !== 'intro') {
+  if (project.brand.showSubtitles && scene.narration.trim() && scene.type !== 'intro') {
     drawSubtitles(ctx, scene, progress, W, H, style);
   }
 
@@ -141,6 +141,58 @@ export function renderFrameAtTime(
   ctx.fillStyle = style.palette.accent1;
   ctx.fillRect(0, H - 7, W * barProgress, 7);
 
+  ctx.restore();
+}
+
+
+// Transparent overlay renderer for compositing titles, chapter labels, subtitles and branding
+// over externally generated AI footage. It intentionally does not paint an opaque background.
+export function renderTransparentOverlayAtTime(
+  ctx: CanvasRenderingContext2D,
+  project: VideoProject,
+  globalTime: number,
+  width: number,
+  height: number,
+  logoImage?: HTMLImageElement | null,
+  options?: { skipSubtitles?: boolean }
+) {
+  const timeline = computeTimeline(project.scenes);
+  if (timeline.length === 0) return;
+
+  const totalDur = timeline[timeline.length - 1].endTime;
+  const clampedTime = Math.max(0, Math.min(globalTime, totalDur - 0.001));
+  const active =
+    timeline.find((t) => clampedTime >= t.startTime && clampedTime < t.endTime) ||
+    timeline[timeline.length - 1];
+  const { scene } = active;
+  const localT = clampedTime - active.startTime;
+  const progress = Math.max(0, Math.min(1, localT / Math.max(0.1, scene.duration)));
+  const style = ART_STYLES[project.artStyle];
+  const W = 1920;
+  const H = 1080;
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  ctx.scale(width / W, height / H);
+
+  if (scene.type === 'intro') {
+    drawIntroSequence(ctx, project, scene, localT, progress, W, H);
+  } else if (scene.type === 'outro') {
+    drawOutroSequence(ctx, project, scene, localT, progress, W, H);
+  } else {
+    if (localT < 3.6 && scene.chapterTitle) {
+      drawChapterPill(ctx, scene.chapterTitle, localT, W, style);
+    }
+    if (scene.calloutBadge) {
+      drawCalloutBadge(ctx, scene.calloutBadge, localT, W, H, style);
+    }
+  }
+
+  if (!options?.skipSubtitles && project.brand.showSubtitles && scene.narration.trim() && scene.type !== 'intro') {
+    drawSubtitles(ctx, scene, progress, W, H, style);
+  }
+
+  drawTopLeftLogo(ctx, project.brand, clampedTime, logoImage || null, style);
   ctx.restore();
 }
 
