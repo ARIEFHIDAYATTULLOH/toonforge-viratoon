@@ -57,7 +57,7 @@ async function main() {
 
   const channelName = process.env.CHANNEL_NAME || 'ViraToon';
   const channelTagline = process.env.CHANNEL_TAGLINE || 'Funny 5-Min Kids Cartoons';
-  const outroHeadline = process.env.OUTRO_HEADLINE || "Don't Forget to LIKE & SUBSCRIBE!";
+  const outroHeadline = process.env.OUTRO_HEADLINE || 'See You Next Time!';
   const outroSubline =
     process.env.OUTRO_SUBLINE || 'Join us for a new 5-minute cartoon adventure every day!';
   const privacyStatus = process.env.YOUTUBE_PRIVACY || 'public';
@@ -208,7 +208,7 @@ async function main() {
           const hookText = project.shortsHook || project.seo?.thumbnailHeadline || 'WAIT FOR THE ENDING!!';
           shortMetadata = {
             title: `${baseTitle.slice(0, 62)} 😱 #Shorts`.slice(0, 96),
-            description: `${hookText} 😂\n\n🎬 WATCH THE FULL 5-MINUTE EPISODE HERE:\n👉 ${ytResult.youtubeUrl}\n\n🔔 SUBSCRIBE to ${project.brand?.channelName || 'ViraToon'} for a brand-new 5-minute 3D animated comedy + funny Short every day!\n\n#Shorts #3DAnimation #FunnyCartoon #AnimatedShort #${cleanChannel}`,
+            description: `${hookText} 😂\n\n🎬 WATCH THE FULL 5-MINUTE EPISODE HERE:\n👉 ${ytResult.youtubeUrl}\n\nEnjoy more original animated adventures from ${project.brand?.channelName || 'ViraToon'}.\n\n#Shorts #3DAnimation #FunnyCartoon #AnimatedShort #${cleanChannel}`,
             tags: [
               'shorts',
               'funny 3d cartoon',
