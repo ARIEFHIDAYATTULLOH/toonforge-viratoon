@@ -1141,7 +1141,7 @@ function buildFunnyKidsScenes(params: {
     sideEmotion: 'excited',
     leadPose: 'celebrate',
     sidePose: 'wave',
-    narration: `Thanks for watching ${channelName} today! Don't forget to hit Like, Subscribe, and ring the notification bell for a brand-new five-minute story every day. See you next time, friends!`,
+    narration: `Thanks for joining ${channelName} today! If you enjoyed this adventure, tap Like and Subscribe for another original story. See you next time, friends!`,
     prop: 'none',
     sfxCue: 'fanfare'
   };
@@ -1161,7 +1161,7 @@ function createProceduralTopics(rng: () => number, usedTitles: Set<string>, seed
     const phenomenon = phenomena[Math.floor(rng() * phenomena.length)];
     const mission = missions[Math.floor(rng() * missions.length)];
     const twist = twists[Math.floor(rng() * twists.length)];
-    const title = `The ${setting.replace(/^the /, '')} Where ${phenomenon}!`;
+    const title = `The ${setting.replace(/^the /, '')}: ${phenomenon}!`;
     const normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     if (used.has(normalized) || topics.some((item) => item.title.toLowerCase() === title.toLowerCase())) continue;
     topics.push({
