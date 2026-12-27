@@ -447,14 +447,14 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
         leadPose: 'wave',
         sidePose: 'wave',
         narration:
-          'The baby clam tucked its glowing pearl safely inside the shell. Ollie and Bibi waved goodbye as the reef shimmered peacefully around them.—Ollie the Purple Octopus, the bright yellow fish, or the giggling baby clam? Remember how much fun it is to be kind to every friend you meet!',
+          'The baby clam tucked its glowing pearl safely inside the shell. Ollie and Bibi waved goodbye as the reef shimmered peacefully around them. The new friends had learned that kindness makes every corner of the ocean brighter.',
         calloutBadge: 'SEA FRIENDS!',
         prop: 'none',
         sfxCue: 'pop'
       },
       {
         type: 'outro',
-        chapterTitle: 'Like & Subscribe',
+        chapterTitle: 'A Happy Farewell',
         duration: 22,
         background: 'deep-ocean',
         camera: 'zoom-out',
@@ -629,14 +629,14 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
         leadPose: 'wave',
         sidePose: 'wave',
         narration:
-          'Bibi and Bram placed the last plate in the sink. The kitchen smelled of warm berries, and the friends smiled at the giant pancake they had made together.—strawberries, blueberries, or bananas? Remember to always help tidy up the kitchen with a big smile!',
+          'Bibi and Bram placed the last plate in the sink. The kitchen smelled of warm berries, and the friends smiled at the giant pancake they had made together. Working as a team made even the biggest breakfast feel easy.',
         calloutBadge: 'HEALTHY YUM!',
         prop: 'none',
         sfxCue: 'pop'
       },
       {
         type: 'outro',
-        chapterTitle: 'Like & Subscribe',
+        chapterTitle: 'A Happy Farewell',
         duration: 22,
         background: 'pastel-kitchen',
         camera: 'zoom-out',
