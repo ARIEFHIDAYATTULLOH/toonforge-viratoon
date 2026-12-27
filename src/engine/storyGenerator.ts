@@ -230,7 +230,7 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
       },
       {
         type: 'story',
-        chapterTitle: 'Question For You',
+        chapterTitle: 'A Friendly Goodbye',
         duration: 22,
         background: 'sunny-meadow-park',
         camera: 'static',
@@ -244,14 +244,14 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
         leadPose: 'wave',
         sidePose: 'wave',
         narration:
-          'What a funny afternoon in Sunny Meadow Park! Do you like playing soccer or catch at the park with your friends too? Give a big smile and wave hello to Bibi and Milo!',
+          'What a funny afternoon in Sunny Meadow Park! Bibi, Milo, and their squirrel friend rolled the orange ball beneath the oak tree, already planning their next game.',
         calloutBadge: 'SO FUN!',
         prop: 'none',
         sfxCue: 'pop'
       },
       {
         type: 'outro',
-        chapterTitle: 'Like & Subscribe',
+        chapterTitle: 'See You Next Time',
         duration: 22,
         background: 'sunny-meadow-park',
         camera: 'zoom-out',
@@ -265,7 +265,7 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
         leadPose: 'celebrate',
         sidePose: 'wave',
         narration:
-          'Thanks for playing with us today on WonderCraft Toons! Don’t forget to hit Like, Subscribe, and ring the bell so you never miss our next five-minute Bibi the Bunny story. See you next time, friends!',
+          'Thanks for playing with us today on WonderCraft Toons! The friends waved beneath the oak tree as the afternoon breeze carried their laughter across the meadow. See you next time, friends!',
         prop: 'none',
         sfxCue: 'fanfare'
       }
@@ -433,7 +433,7 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
       },
       {
         type: 'story',
-        chapterTitle: 'Ocean Question',
+        chapterTitle: 'A Gentle Farewell',
         duration: 36,
         background: 'deep-ocean',
         camera: 'static',
@@ -447,7 +447,7 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
         leadPose: 'wave',
         sidePose: 'wave',
         narration:
-          'Which sea friend did you love seeing today—Ollie the Purple Octopus, the bright yellow fish, or the giggling baby clam? Remember how much fun it is to be kind to every friend you meet!',
+          'The baby clam tucked its glowing pearl safely inside the shell. Ollie and Bibi waved goodbye as the reef shimmered peacefully around them.—Ollie the Purple Octopus, the bright yellow fish, or the giggling baby clam? Remember how much fun it is to be kind to every friend you meet!',
         calloutBadge: 'SEA FRIENDS!',
         prop: 'none',
         sfxCue: 'pop'
@@ -468,7 +468,7 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
         leadPose: 'celebrate',
         sidePose: 'wave',
         narration:
-          'Thanks for swimming with Bibi and Ollie today! Don’t forget to Like, Subscribe, and tap the notification bell for a brand-new five-minute story every day. Bye-bye, little friends!',
+          'Thanks for swimming with Bibi and Ollie today! The reef glowed softly as their new friends swam home. Another ocean adventure will begin soon. Bye-bye, little friends!',
         prop: 'none',
         sfxCue: 'fanfare'
       }
@@ -615,7 +615,7 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
       },
       {
         type: 'story',
-        chapterTitle: 'Morning Question',
+        chapterTitle: 'A Sweet Ending',
         duration: 38,
         background: 'pastel-kitchen',
         camera: 'static',
@@ -629,7 +629,7 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
         leadPose: 'wave',
         sidePose: 'wave',
         narration:
-          'What is your favorite healthy fruit to put on top of pancakes in the morning—strawberries, blueberries, or bananas? Remember to always help tidy up the kitchen with a big smile!',
+          'Bibi and Bram placed the last plate in the sink. The kitchen smelled of warm berries, and the friends smiled at the giant pancake they had made together.—strawberries, blueberries, or bananas? Remember to always help tidy up the kitchen with a big smile!',
         calloutBadge: 'HEALTHY YUM!',
         prop: 'none',
         sfxCue: 'pop'
@@ -650,7 +650,7 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
         leadPose: 'celebrate',
         sidePose: 'wave',
         narration:
-          'Thanks for baking with Bibi and Bram Bear today! Don’t forget to Like, Subscribe, and ring the notification bell for a new five-minute cartoon story every single day. See you soon!',
+          'Thanks for baking with Bibi and Bram Bear today! They packed away the mixing bowl and saved one last pancake for tomorrow. See you soon!',
         prop: 'none',
         sfxCue: 'fanfare'
       }
@@ -715,8 +715,8 @@ export function buildProjectFromTemplate(
       logoSize: 1.0,
       logoOpacity: 0.94,
       showSubtitles: true,
-      outroHeadline: "Don't Forget to LIKE & SUBSCRIBE!",
-      outroSubline: 'Ring the bell for a new 5-minute kids cartoon story every day!'
+      outroHeadline: 'See You Next Time!',
+      outroSubline: 'A new original adventure is waiting around the corner.'
     },
     scenes,
     seo: {
@@ -728,7 +728,7 @@ export function buildProjectFromTemplate(
       categoryId: '1',
       categoryLabel: 'Film & Animation',
       language: 'en',
-      madeForKids: false,
+      madeForKids: true,
       privacyStatus: 'private',
       pinnedComment: '',
       thumbnailHeadline: '',
