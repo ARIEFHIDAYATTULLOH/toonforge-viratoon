@@ -32,12 +32,28 @@ import {
 import { generatePixarAssetsForScene } from './pixarAiService.js';
 import { renderPixarCinemaMaster } from './pixarVideoComposer.js';
 
-const PORT = 3456;
+const PORT = Number(process.env.PORT || 3456);
+const HOST = process.env.HOST || '127.0.0.1';
 const OUTPUTS_DIR = path.resolve(process.cwd(), 'outputs');
 fs.mkdirSync(OUTPUTS_DIR, { recursive: true });
 
 const app = express();
-app.use(cors());
+const allowedOrigins = new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3456',
+  'http://127.0.0.1:3456',
+  ...(process.env.CORS_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean)
+]);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    return callback(new Error('Origin is not allowed by ToonForge CORS policy.'));
+  },
+  credentials: false,
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type']
+}));
 app.use(express.json({ limit: '25mb' }));
 app.use('/outputs', express.static(OUTPUTS_DIR));
 
@@ -680,6 +696,9 @@ wss.on('connection', (ws) => {
 
 startDailyAutopilotScheduler();
 
-server.listen(PORT, () => {
-  console.log(`ToonForge Studio Server running at http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`ToonForge Studio Server running at http://${HOST}:${PORT}`);
+  if (HOST !== '127.0.0.1' && HOST !== 'localhost' && HOST !== '::1') {
+    console.warn('[Security] Remote binding enabled. Put this service behind an authenticated HTTPS reverse proxy before exposing it to the internet.');
+  }
 });
