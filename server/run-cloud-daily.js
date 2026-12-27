@@ -70,7 +70,7 @@ async function main() {
   const geminiApiKey = process.env.GEMINI_API_KEY || '';
   const groqApiKey = process.env.GROQ_API_KEY || '';
   const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
-  const audienceMode = (process.env.AUDIENCE_MODE || 'made-for-kids').toLowerCase();
+  const audienceMode = 'made-for-kids'; // ViraToon is a child-directed channel.
   const autoUploadShort = (process.env.AUTO_UPLOAD_SHORT || 'true').toLowerCase() !== 'false';
   const customTopic = process.env.CUSTOM_TOPIC || '';
 
