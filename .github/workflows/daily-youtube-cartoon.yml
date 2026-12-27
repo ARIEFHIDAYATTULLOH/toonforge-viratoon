@@ -38,6 +38,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: viratoon-daily-publisher
+  cancel-in-progress: false
+
 jobs:
   generate-and-upload-youtube:
     runs-on: ubuntu-latest
@@ -80,7 +84,8 @@ jobs:
           DURATION_MODE: ${{ github.event.inputs.duration_mode || 'full' }}
           YOUTUBE_PRIVACY: ${{ github.event.inputs.privacy || 'public' }}
           VIDEO_RESOLUTION: ${{ github.event.inputs.resolution || '720p' }}
-          AUDIENCE_MODE: ${{ vars.AUDIENCE_MODE || 'family-all-ages' }}
+          # ViraToon is positioned as children's cartoons. Change this repository variable only when the actual content is genuinely general-audience.
+          AUDIENCE_MODE: ${{ vars.AUDIENCE_MODE || 'made-for-kids' }}
           AUTO_UPLOAD_SHORT: ${{ vars.AUTO_UPLOAD_SHORT || 'true' }}
           RENDER_ENGINE: 'rigged-3d-hybrid'
         run: node server/run-cloud-daily.js
@@ -92,6 +97,13 @@ jobs:
           git add cloud-history.json
           git diff --staged --quiet || git commit -m "chore: record daily cartoon episode in cloud-history"
           git push
+
+      - name: Verify cloud output metadata exists
+        if: success()
+        run: |
+          test -s outputs/cloud-latest/thumbnail.png
+          test -s outputs/cloud-latest/subtitles.srt
+          test -s outputs/cloud-latest/youtube-metadata.txt
 
       - name: Upload Thumbnail & SEO Summary Artifact
         if: always()
