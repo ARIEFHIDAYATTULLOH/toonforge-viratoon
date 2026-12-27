@@ -58,7 +58,7 @@ async function main() {
   const channelTagline = process.env.CHANNEL_TAGLINE || 'Funny 5-Min Kids Cartoons';
   const outroHeadline = process.env.OUTRO_HEADLINE || "Don't Forget to LIKE & SUBSCRIBE!";
   const outroSubline =
-    process.env.OUTRO_SUBLINE || 'Ring the bell for a new 5-minute kids cartoon every day!';
+    process.env.OUTRO_SUBLINE || 'Join us for a new 5-minute cartoon adventure every day!';
   const privacyStatus = process.env.YOUTUBE_PRIVACY || 'public';
   const resolution = process.env.VIDEO_RESOLUTION || '720p';
   const durationMode = process.env.DURATION_MODE || 'full'; // 'full' (300s) or 'sample' (20s)
@@ -69,7 +69,7 @@ async function main() {
   const geminiApiKey = process.env.GEMINI_API_KEY || '';
   const groqApiKey = process.env.GROQ_API_KEY || '';
   const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
-  const audienceMode = (process.env.AUDIENCE_MODE || 'family-all-ages').toLowerCase();
+  const audienceMode = (process.env.AUDIENCE_MODE || 'made-for-kids').toLowerCase();
   const autoUploadShort = (process.env.AUTO_UPLOAD_SHORT || 'true').toLowerCase() !== 'false';
   const customTopic = process.env.CUSTOM_TOPIC || '';
 
