@@ -52,6 +52,7 @@ async function main() {
   const engine = await import(`file:///${enginePath.replace(/\\/g, '/')}`);
   const history = loadCloudHistory();
   const usedTopicIds = history.entries.map((e) => e.topicId).filter(Boolean);
+  const usedTopicTitles = history.entries.map((e) => e.title).filter(Boolean);
   const latest = history.entries[0] || null;
 
   const channelName = process.env.CHANNEL_NAME || 'ViraToon';
@@ -89,6 +90,7 @@ async function main() {
   console.log(`[CloudDaily] Generating unique 1-story 5:00 episode #${history.entries.length + 1} for ${channelName}...`);
   const baseProject = engine.generateUniqueDailyProject({
     usedTopicIds,
+    usedTopicTitles,
     lastArtStyle: latest?.artStyle,
     lastPlotArchetype: latest?.plotArchetype,
     lastLeadCharacter: latest?.leadCharacter,
