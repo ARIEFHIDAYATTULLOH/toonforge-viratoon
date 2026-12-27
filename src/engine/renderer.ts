@@ -534,7 +534,7 @@ function drawOutroSequence(
   ctx.save();
   ctx.translate(W / 2, 162);
   ctx.scale(pop, pop);
-  const headline = project.brand.outroHeadline || 'See You Next Time!';
+  const headline = 'See You Next Time!';
   ctx.font = `700 78px ${style.fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -549,7 +549,7 @@ function drawOutroSequence(
   ctx.fillText(headline, 0, 0);
   ctx.font = `600 32px ${style.fontFamily}`;
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillText(project.brand.outroSubline || 'A new adventure is waiting around the corner.', 0, 72);
+  ctx.fillText('A new adventure is waiting around the corner.', 0, 72);
   ctx.restore();
 
   drawCartoonCharacter({
