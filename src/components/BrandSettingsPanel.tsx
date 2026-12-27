@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { ImagePlus, Trash2, Sparkles, Subtitles, Tv, ThumbsUp } from 'lucide-react';
+import { ImagePlus, Trash2, Sparkles, Subtitles, Tv } from 'lucide-react';
 import { BrandConfig, VideoProject } from '../types';
 
 interface Props {
@@ -208,15 +208,15 @@ export const BrandSettingsPanel: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Right: Intro Title Card & Outro Like/Subscribe Settings */}
+      {/* Right: Intro Title Card & Story Ending Settings */}
       <div className="studio-glass rounded-2xl p-6 space-y-5">
         <div>
           <h3 className="text-lg font-bold flex items-center gap-2 text-white">
             <Tv className="w-5 h-5 text-cyan-400" />
-            Intro Title Card & Outro Call-to-Action
+            Intro Title Card & Story Ending
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            Customize the opening animated title card (0:00–0:12) and closing Like & Subscribe end-screen (4:38–5:00).
+            Customize the opening title card and the closing story message.
           </p>
         </div>
 
@@ -256,8 +256,8 @@ export const BrandSettingsPanel: React.FC<Props> = ({
 
         <div className="border-t border-white/10 pt-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
-            <ThumbsUp className="w-4 h-4" />
-            Outro End-Screen (Like, Subscribe & Bell Animation)
+            <Tv className="w-4 h-4" />
+            Story Ending Message
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">Outro Headline</label>

@@ -137,7 +137,7 @@ export function sliceSubtitlesForShort(masterSrtPath, outShortSrtPath, outShortA
 
   // Pixel-exact 1080x1920 ASS styling:
   // MarginL=54, MarginR=230 -> clears right-side YouTube Mobile Like/Share icons completely!
-  // MarginV=610 -> sits cleanly ABOVE the CTA box (y=1345) at y≈1180..1310!
+  // MarginV=610 -> keeps captions clear of the lower Shorts interface.
   const assDoc = `[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
@@ -172,7 +172,7 @@ export function renderShortsOverlayPng({ outPath, hookText, channelName, episode
   ctx.fillStyle = topGrad;
   ctx.fillRect(0, 0, W, 480);
 
-  // Bottom dark gradient vignette keeping Shorts UI + CTA readable
+  // Bottom dark gradient vignette keeping the Shorts UI readable
   const botGrad = ctx.createLinearGradient(0, H - 640, 0, H);
   botGrad.addColorStop(0, 'rgba(7, 10, 26, 0)');
   botGrad.addColorStop(0.35, 'rgba(7, 10, 26, 0.52)');
@@ -215,9 +215,7 @@ export function renderShortsOverlayPng({ outPath, hookText, channelName, episode
   });
   ctx.restore();
 
-  // MOBILE-SAFE CTA CARD:
-  // Left-aligned safe box: x = 48..848 (width = 800px) -> leaves 232px COMPLETELY CLEAR on the right for YouTube Mobile Like/Comment/Share buttons!
-  // y = 1345..1505 -> leaves 415px COMPLETELY CLEAR at the bottom for YouTube Mobile @channel + title bar!
+  // Neutral episode-navigation card, with no engagement request.
   ctx.save();
   const cardX = 44;
   const cardY = 1350;
@@ -234,7 +232,7 @@ export function renderShortsOverlayPng({ outPath, hookText, channelName, episode
   ctx.fill();
   ctx.stroke();
 
-  const line1 = `👍 LIKE IF YOU LAUGHED!  •  🔔 SUBSCRIBE!`;
+  const line1 = `MORE OF THE ADVENTURE`;
   setFitFont(ctx, line1, 800, 30, 18, innerMaxW, font);
   ctx.fillStyle = '#FFE600';
   ctx.textAlign = 'center';
@@ -520,7 +518,7 @@ export async function generateViralShortTeaser({
   const shortDescription = `${hookText} 😂
 
 ${watchFullLine}
-🔔 SUBSCRIBE to ${project.brand?.channelName || 'ViraToon'} for a brand-new 5-minute 3D animated comedy + funny Short every day!
+Enjoy more original animated adventures from ${project.brand?.channelName || 'ViraToon'}.
 
 #Shorts #3DAnimation #FunnyCartoon #AnimatedShort #${cleanChannel}`;
 
