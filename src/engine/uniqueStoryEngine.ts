@@ -653,6 +653,7 @@ function shuffleWithRng<T>(arr: T[], rng: () => number): T[] {
 
 export interface UniqueGenerateOptions {
   usedTopicIds?: string[];
+  usedTopicTitles?: string[];
   lastArtStyle?: ArtStyleId;
   lastPlotArchetype?: PlotArchetype;
   lastLeadCharacter?: CharacterId;
@@ -1148,6 +1149,34 @@ function buildFunnyKidsScenes(params: {
   return calibrateToExactDuration([introScene, ...storyScenes, outroScene], 300);
 }
 
+function createProceduralTopics(rng: () => number, usedTitles: Set<string>, seed: number): ViralTopicItem[] {
+  const settings = ['the underwater library', 'a silent moon carnival', 'the upside-down museum', 'the midnight train station', 'the floating garden', 'the crystal lighthouse', 'the dinosaur science fair', 'the windy rooftop observatory', 'the hidden jungle theater', 'the tiny cloud village', 'the magnetic playground', 'the clockwork forest'];
+  const phenomena = ['every shadow starts telling jokes', 'all the colors swap places', 'the echoes arrive before the sounds', 'the footprints walk away by themselves', 'the stars begin falling upward', 'every door opens into the wrong season', 'the statues secretly change poses', 'the wind starts painting invisible pictures', 'the puddles show tomorrow', 'the moonlight turns objects weightless', 'the clocks count down to a surprise', 'the trees grow musical staircases'];
+  const missions = ['find the missing sunrise', 'return a runaway constellation', 'rescue a sleepy comet', 'solve the backwards treasure map', 'deliver a message to yesterday', 'rebuild the invisible bridge', 'catch the runaway rainbow', 'wake the library of dreams', 'guide a lost cloud whale', 'stop the world's quietest parade', 'find who switched the north and south', 'save the last note of a song'];
+  const twists = ['the smallest helper knows the answer', 'the apparent villain was protecting everyone', 'the solution needs everyone to stay perfectly still', 'the map is actually a musical score', 'the missing object was hiding in plain sight', 'the team must ask their own reflection for help', 'the problem disappears when they share the task', 'the final clue is a sound, not a picture'];
+  const used = new Set(Array.from(usedTitles).map((v) => v.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()));
+  const topics: ViralTopicItem[] = [];
+  for (let i = 0; i < 24; i++) {
+    const setting = settings[Math.floor(rng() * settings.length)];
+    const phenomenon = phenomena[Math.floor(rng() * phenomena.length)];
+    const mission = missions[Math.floor(rng() * missions.length)];
+    const twist = twists[Math.floor(rng() * twists.length)];
+    const title = `The ${setting.replace(/^the /, '')} Where ${phenomenon}!`;
+    const normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (used.has(normalized) || topics.some((item) => item.title.toLowerCase() === title.toLowerCase())) continue;
+    topics.push({
+      id: `procedural-${seed}-${i}`,
+      niche: ['cozy-mystery', 'hidden-history', 'bedtime-adventure', 'life-philosophy', 'science-fable'][Math.floor(rng() * 5)] as StoryNiche,
+      title,
+      hookFact: `The team discovers that at ${setting}, ${phenomenon}. They have only one adventure to ${mission} before the whole place changes again!`,
+      keySecret: `Every clue points toward one surprising rule: ${twist}. The friends test silly ideas, follow strange sounds, and uncover a hidden pattern.`,
+      twistDetail: `Just when the mystery seems impossible, they learn that ${twist}. Their teamwork turns the strange event into a joyful celebration.`,
+      takeaway: 'Curiosity, patience, and teamwork can turn an unexpected problem into a wonderful discovery.'
+    });
+  }
+  return topics;
+}
+
 export function generateUniqueDailyProject(options: UniqueGenerateOptions): VideoProject {
   const seed = options.seed ?? ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0);
   const rng = createRng(seed);
@@ -1172,16 +1201,18 @@ export function generateUniqueDailyProject(options: UniqueGenerateOptions): Vide
       takeaway: `Sharing big giggles and kindness turns even ${clean} into the best day ever!`
     };
   } else {
-    let candidates = VIRAL_TOPIC_BANK.filter((t) => !usedSet.has(t.id));
+    const usedTitles = new Set(options.usedTopicTitles || []);
+    const proceduralTopics = createProceduralTopics(rng, usedTitles, seed);
+    let candidates = [
+      ...VIRAL_TOPIC_BANK.filter((t) => !usedSet.has(t.id)),
+      ...proceduralTopics
+    ];
     if (options.preferredNiche && options.preferredNiche !== 'any') {
       const nicheFiltered = candidates.filter((t) => t.niche === options.preferredNiche);
       if (nicheFiltered.length > 0) candidates = nicheFiltered;
     }
     if (candidates.length === 0) {
-      candidates =
-        options.preferredNiche && options.preferredNiche !== 'any'
-          ? VIRAL_TOPIC_BANK.filter((t) => t.niche === options.preferredNiche)
-          : VIRAL_TOPIC_BANK;
+      throw new Error('No unused story concepts available. Expand the procedural concept pool before publishing another episode.');
     }
     topic = candidates[Math.floor(rng() * candidates.length)];
   }
