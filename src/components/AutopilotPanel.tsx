@@ -43,6 +43,7 @@ interface AutopilotConfig {
   lastRunDate: string | null;
   lastRunStatus: string | null;
   hasGeminiKey?: boolean;
+  hasHfToken?: boolean;
 }
 
 interface AutopilotRuntime {
@@ -456,7 +457,7 @@ export const AutopilotPanel: React.FC<Props> = ({ brand, onGoToYouTubeTab }) => 
                 type="password"
                 value={cfg.hfToken || ''}
                 onChange={(e) => setCfg({ ...cfg, hfToken: e.target.value })}
-                placeholder="Optional: boosts free daily ZeroGPU video quota"
+                placeholder={cfg.hasHfToken ? 'Saved token is configured. Leave blank to keep it.' : 'Optional: add token; it is stored locally and never returned.'}
                 className="w-full rounded-xl bg-slate-900 border border-white/10 px-3 py-2 text-xs text-white"
               />
             </div>
@@ -604,7 +605,7 @@ export const AutopilotPanel: React.FC<Props> = ({ brand, onGoToYouTubeTab }) => 
                   type="password"
                   value={cfg.geminiApiKey}
                   onChange={(e) => setCfg({ ...cfg, geminiApiKey: e.target.value })}
-                  placeholder="AIzaSy..."
+                  placeholder={cfg.hasGeminiKey ? 'Saved key is configured. Leave blank to keep it.' : 'Paste Gemini API key (stored locally; never returned).'}
                   className="w-full rounded-lg bg-slate-900 border border-white/15 px-3 py-2 text-xs text-white"
                 />
               </div>
