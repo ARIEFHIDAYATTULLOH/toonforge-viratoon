@@ -1150,7 +1150,7 @@ function buildFunnyKidsScenes(params: {
   const outroScene: Scene = {
     id: 'scene-outro',
     type: 'outro',
-    chapterTitle: 'Like & Subscribe',
+    chapterTitle: 'See You Next Time',
     duration: 18,
     background: lockedBg,
     camera: 'zoom-out',
