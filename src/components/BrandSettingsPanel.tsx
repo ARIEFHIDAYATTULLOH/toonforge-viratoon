@@ -261,21 +261,11 @@ export const BrandSettingsPanel: React.FC<Props> = ({
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">Outro Headline</label>
-            <input
-              type="text"
-              value={brand.outroHeadline}
-              onChange={(e) => onUpdateBrand({ outroHeadline: e.target.value })}
-              className="w-full rounded-xl bg-slate-900/80 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
+            <p className="text-sm text-slate-200">See You Next Time!</p>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">Outro Sub-Headline</label>
-            <input
-              type="text"
-              value={brand.outroSubline}
-              onChange={(e) => onUpdateBrand({ outroSubline: e.target.value })}
-              className="w-full rounded-xl bg-slate-900/80 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
+            <p className="text-sm text-slate-200">A new adventure is waiting around the corner.</p>
           </div>
         </div>
 

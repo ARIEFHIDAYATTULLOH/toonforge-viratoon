@@ -30,7 +30,7 @@ function buildPrompt(project) {
   const sideChar = storyScenes[0]?.sideCharacter || 'milo-fox';
   const leadName = CHARACTER_NAMES[leadChar] || 'Bibi';
   const sideName = CHARACTER_NAMES[sideChar] || 'Ollie';
-  const madeForKids = Boolean(project.seo?.madeForKids);
+  const madeForKids = true;
   const plotGuides = {
     'mystery-whodunit': 'MYSTERY: open with an unexplained clue; investigate at least three distinct clues; let one clue mislead the friends harmlessly; reveal a surprising but fair explanation; resolve the mystery by connecting evidence.',
     'time-travel-discovery': 'TIME DISCOVERY: introduce a clear time anomaly; visit or witness two contrasting moments; establish a simple rule; let a choice create a complication; solve it by understanding cause and effect.',
@@ -41,9 +41,7 @@ function buildPrompt(project) {
   };
   const plotGuide = plotGuides[project.plotArchetype] || plotGuides['wild-experiment'];
 
-  const outroRule = madeForKids
-    ? '22 to 32 words warm, joyful closing celebrating the story and inviting families to watch the next episode on ' + project.brand.channelName + ' (DO NOT mention comments or bell if Made for Kids).'
-    : '24 to 34 words energetic, heartfelt closing asking viewers which funny twist they loved most in the comments, and reminding them to Like, Subscribe, and ring the bell on ' + project.brand.channelName + '!';
+  const outroRule = '22 to 32 words warm, joyful closing celebrating the story and inviting families to enjoy more original animated adventures. Do not ask for likes, subscriptions, comments, notifications, or other engagement actions.';
 
   return `You are an elite Pixar / Bluey animated comedy screenwriter AND YouTube retention strategist writing ONE SINGLE, ORIGINAL, HIGH-RETENTION 5-minute English animated comedy episode for an international family audience.
 

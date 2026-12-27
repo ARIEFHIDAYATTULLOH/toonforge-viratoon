@@ -96,7 +96,7 @@ export function renderFrameAtTime(
     // Neutral closing card for child-directed stories. No engagement CTA graphics.
     ctx.fillStyle = 'rgba(10, 14, 32, 0.38)';
     ctx.fillRect(0, 0, W, H);
-    const headline = project.brand.outroHeadline || 'See You Next Time!';
+    const headline = 'See You Next Time!';
     ctx.save();
     ctx.translate(W / 2, 155);
     ctx.font = `700 76px ${style.fontFamily}`;
@@ -113,11 +113,11 @@ export function renderFrameAtTime(
     ctx.fillText(headline, 0, 0);
     ctx.font = `700 30px ${style.fontFamily}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(project.brand.outroSubline || 'A new adventure is waiting around the corner.', 0, 72);
+    ctx.fillText('A new adventure is waiting around the corner.', 0, 72);
     ctx.restore();
 
   } else {
-    // Story scene overlays: Chapter pill + Mid-Roll High-Conversion LIKE & SUBSCRIBE Badge (Scene 4 peak twist!) or Callout Word
+    // Story scene overlays: chapter pill and optional story callout word.
     if (localT < 3.6 && scene.chapterTitle) {
       drawChapterPill(ctx, scene.chapterTitle, localT, W, style);
     }
@@ -534,7 +534,7 @@ function drawOutroSequence(
   ctx.save();
   ctx.translate(W / 2, 162);
   ctx.scale(pop, pop);
-  const headline = project.brand.outroHeadline || 'See You Next Time!';
+  const headline = 'See You Next Time!';
   ctx.font = `700 78px ${style.fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -549,7 +549,7 @@ function drawOutroSequence(
   ctx.fillText(headline, 0, 0);
   ctx.font = `600 32px ${style.fontFamily}`;
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillText(project.brand.outroSubline || 'A new adventure is waiting around the corner.', 0, 72);
+  ctx.fillText('A new adventure is waiting around the corner.', 0, 72);
   ctx.restore();
 
   drawCartoonCharacter({

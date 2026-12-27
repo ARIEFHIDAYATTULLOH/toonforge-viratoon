@@ -592,24 +592,7 @@ export const YouTubePublishSuite: React.FC<Props> = ({
               />
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-slate-200">Engagement Pinned Comment</label>
-                <button
-                  onClick={() => copyText('pin', project.seo.pinnedComment)}
-                  className="text-xs text-violet-300 flex items-center gap-1 cursor-pointer"
-                >
-                  {copiedKey === 'pin' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  Copy
-                </button>
-              </div>
-              <textarea
-                rows={2}
-                value={project.seo.pinnedComment}
-                onChange={(e) => onUpdateSeo({ pinnedComment: e.target.value })}
-                className="w-full rounded-xl bg-slate-900/90 border border-white/10 p-2.5 text-xs text-slate-200"
-              />
-            </div>
+            <div className="rounded-xl bg-slate-900/70 border border-white/10 px-3 py-2 text-xs text-slate-400">Comments and pinned comments are unavailable for this Made for Kids channel.</div>
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div>
@@ -786,7 +769,7 @@ export const YouTubePublishSuite: React.FC<Props> = ({
             'Animated Intro Title',
             'Top-Left Logo (0:00–5:00)',
             'Free English Voices + BGM',
-            'Like & Subscribe Outro'
+            'Neutral Story Ending'
           ].map((item) => (
             <div
               key={item}

@@ -536,7 +536,7 @@ Enjoy more original animated adventures from ${project.brand?.channelName || 'Vi
     ],
     categoryId: '1',
     language: 'en',
-    madeForKids: Boolean(project.seo?.madeForKids),
+    madeForKids: true,
     privacyStatus: project.seo?.privacyStatus || 'public'
   };
 

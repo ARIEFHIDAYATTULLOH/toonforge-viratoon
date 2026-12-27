@@ -220,12 +220,12 @@ async function main() {
             ],
             categoryId: '1',
             language: 'en',
-            madeForKids: Boolean(project.seo?.madeForKids),
+            madeForKids: true,
             privacyStatus: project.seo?.privacyStatus || 'public'
           };
           console.log(`[CloudDaily] Native 9:16 3D Rigged Short ready (${rendered.nativeShortResult.sizeMb} MB, ${rendered.nativeShortResult.clipDuration}s). Uploading to YouTube Shorts...`);
         } else {
-          console.log('[CloudDaily] Building 9:16 Viral YouTube Short teaser to drive subscribers to the full episode...');
+          console.log('[CloudDaily] Building a 9:16 story teaser for the full episode...');
           const shortPack = await generateViralShortTeaser({
             masterVideoPath: rendered.videoPath,
             cleanShots: rendered.cleanShots || [],

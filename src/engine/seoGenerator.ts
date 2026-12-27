@@ -224,14 +224,9 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
   }
 
   // Audience classification must reflect the actual intended audience. Never infer "not made for kids" to chase engagement or ad rates.
-  const madeForKids = typeof project.seo?.madeForKids === 'boolean' ? project.seo.madeForKids : true;
+  const madeForKids = true;
 
-  const engagementBlock = madeForKids
-    ? `✨ Thanks for joining this adventure with ${project.brand.channelName}. Enjoy more original animated stories together!`
-    : `💬 QUESTION OF THE DAY:
-Which plot twist or funny moment in "${project.title}" caught you off guard? Drop a comment below — we pick our favorite viewer ideas for upcoming episodes!
-
-🔔 If this made you smile, hit LIKE, SUBSCRIBE to ${project.brand.channelName}, and turn on the notification bell for a brand-new 5-minute 3D animated short every day!`;
+  const closingMessage = `✨ Thanks for joining this adventure with ${project.brand.channelName}. Enjoy more original animated stories together!`;
 
   const description = `${nicheMeta.hookLine}
 
@@ -242,7 +237,7 @@ In today's original 5-minute animated comedy from ${project.brand.channelName} (
 📑 CHAPTERS:
 ${chaptersText}
 
-${engagementBlock}
+${closingMessage}
 
 ${hashtags.join(' ')}`;
 
@@ -264,7 +259,7 @@ ${hashtags.join(' ')}`;
     madeForKids,
     privacyStatus: 'private',
     // Comments are disabled on Made for Kids videos; do not generate a pinned-comment prompt.
-    pinnedComment: madeForKids ? '' : `Which moment in "${project.title}" made you laugh the hardest? Tell us below!`,
+    pinnedComment: '',
     thumbnailHeadline: thumbHead,
     thumbnailSubtext: 'NEW 5-MIN 3D EPISODE'
   };
