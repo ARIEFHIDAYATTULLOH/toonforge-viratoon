@@ -703,6 +703,21 @@ function buildFunnyKidsScenes(params: {
 
   let beats: Beat[] = [];
 
+  const storyBeat = (
+    chapter: string,
+    speaker: Beat['speaker'],
+    narration: string,
+    badge: string,
+    sfx: SfxCue,
+    leadEmo: Scene['leadEmotion'] = 'excited',
+    sideEmo: Scene['leadEmotion'] = 'happy'
+  ): Beat => ({
+    chapter, speaker, leadEmo, sideEmo,
+    leadPose: speaker === 'lead' ? 'point' : 'talk',
+    sidePose: speaker === 'lead' ? 'talk' : 'point',
+    badge, sfx, narration
+  });
+
   if (archetype === 'wild-experiment') {
     beats = [
       {
@@ -962,99 +977,52 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'celebrate',
         badge: 'SO FUNNY!',
         sfx: 'honk',
-        narration: `And just as they crossed the rainbow finish line—TA-DA! ${topic.twistDetail} The crowd cheered and threw colorful paper confetti everywhere!`
-      },
-      {
-        chapter: 'Everybody Wins the Trophy!',
-        speaker: 'lead',
-        leadEmo: 'laughing',
-        sideEmo: 'warm',
-        leadPose: 'wave',
-        sidePose: 'celebrate',
-        badge: 'TROPHY TIME!',
-        sfx: 'sparkle',
-        narration: `Holding up the shiny Golden Giggle Cup together, our heroes smiled from ear to ear! Remember, kids: ${topic.takeaway}`
-      }
+        narration: `And just as they crossed the rainbow finish line—TA-DA! ${topic.twistDetail} The crowd cheered and threw colorful paper confetti ever
+  } else if (archetype === 'hidden-world-expedition') {
+    beats = [
+      storyBeat('The Door Beneath the Roots', 'lead', 'A narrow blue doorway appeared beneath the oldest tree. Its symbols matched the strange mark in ' + topic.hookFact + ' Milo brushed away the leaves and found a path leading below the familiar forest.', 'SECRET DOOR!', 'sparkle', 'curious', 'surprised'),
+      storyBeat('A World Behind the Wall', 'side', 'Beyond the doorway stretched a hidden place filled with unusual lights and winding bridges. The friends stepped inside carefully, keeping the entrance in sight. ' + topic.keySecret, 'HIDDEN WORLD!', 'chime', 'surprised', 'excited'),
+      storyBeat('The Map That Would Not Sit Still', 'lead', 'Their map curled, unfolded, and pointed in three directions at once. A trail of silver dust marked the safest route, so they followed it past glowing stones and quiet pools.', 'FOLLOW THE MAP!', 'pop', 'thinking', 'curious'),
+      storyBeat('The Bridge of Shifting Stones', 'side', 'Halfway across, the stepping stones drifted apart whenever someone hurried. The friends waited, watched their rhythm, and crossed one steady step at a time.', 'STEADY STEPS!', 'boing', 'determined', 'worried'),
+      storyBeat('The Clue in the Echo Cave', 'lead', 'A soft bell rang from the cave ceiling. Its echo repeated the same three notes, revealing the direction of the missing path. The pattern connected with this secret: ' + topic.keySecret, 'THREE NOTES!', 'chime', 'curious', 'excited'),
+      storyBeat('The Choice at the Crystal Gate', 'side', 'Two gates opened: one glittered with shortcuts, while the other carried the same three-note rhythm. The friends chose the familiar pattern and unlocked the safer passage together.', 'CHOOSE THE TRUE PATH!', 'fanfare', 'thinking', 'determined'),
+      storyBeat('What the Hidden World Protected', 'lead', 'At the end of the passage, the friends discovered the reason the place had stayed hidden. ' + topic.twistDetail + ' The strange clues finally made sense.', 'THE DISCOVERY!', 'sparkle', 'amazed', 'happy'),
+      storyBeat('Back Through the Little Door', 'side', 'They followed the silver trail home and carefully closed the tiny doorway. The journey changed how they saw their own forest: ' + topic.takeaway, 'HOME AGAIN!', 'chime', 'warm', 'happy')
+    ];
+  } else if (archetype === 'time-travel-discovery') {
+    beats = [
+      storyBeat('The Clock Runs Backward', 'lead', 'Every clock in the workshop began ticking in reverse, and a paper calendar fluttered toward yesterday. The strange event began when ' + topic.hookFact + ' The friends realized time itself had slipped out of order.', 'TIME IS FLIPPING!', 'boing', 'surprised', 'curious'),
+      storyBeat('One Rule for the Time Door', 'side', 'A bright ring appeared around the clock face. Whenever the minute hand stopped, the room shifted to another moment. The friends agreed to observe the rule before touching anything.', 'WATCH THE CLOCK!', 'sparkle', 'thinking', 'determined'),
+      storyBeat('A Visit to Yesterday', 'lead', 'The ring carried them to the same workshop one day earlier. Tools stood in different places, a fresh footprint crossed the floor, and a familiar tune played before anyone had wound the music box.', 'YESTERDAY!', 'slide-whistle', 'amazed', 'excited'),
+      storyBeat('The Small Change with Big Results', 'side', 'A tiny brass key was missing from its hook. Without it, the clock could not complete its final turn. The friends compared the old room with the present and spotted a trail beneath the workbench.', 'WHERE IS THE KEY?', 'pop', 'curious', 'worried'),
+      storyBeat('The Moment That Caused the Mix-Up', 'lead', 'They found the key beside a loose gear. A rushed repair had nudged the gear out of place, creating the time loop. The clue from earlier now had a clear meaning: ' + topic.keySecret, 'THE CAUSE!', 'honk', 'thinking', 'surprised'),
+      storyBeat('Fixing the Past Carefully', 'side', 'The friends returned the key to its hook and reset the gear exactly as it had been. They waited for the clock hand to complete one full circle instead of forcing it forward.', 'ONE FULL TURN!', 'fanfare', 'determined', 'focused'),
+      storyBeat('The Present Falls Back into Place', 'lead', 'The clock chimed once, and every object returned to its proper moment. Then the final surprise appeared: ' + topic.twistDetail + ' The friends understood how one careful choice had changed the whole sequence.', 'TIME RESTORED!', 'sparkle', 'happy', 'amazed'),
+      storyBeat('A Lesson from Tomorrow', 'side', 'Back in their own time, the friends wrote down what the clock had taught them: ' + topic.takeaway + ' This time, they checked every gear before starting the machine.', 'A MOMENT TO REMEMBER', 'chime', 'warm', 'happy')
+    ];
+  } else if (archetype === 'mythic-fable-quest') {
+    beats = [
+      storyBeat('A Promise at the Old Fountain', 'lead', 'A small silver bird arrived at the village fountain carrying a message: the valley source of light was fading. The trouble began when ' + topic.hookFact + ' The friends promised to help before sunset.', 'A QUEST BEGINS!', 'fanfare', 'determined', 'curious'),
+      storyBeat('The Guide with the Tiny Lantern', 'side', 'An elderly firefly keeper offered a lantern that glowed only when its holder acted with patience. The guide explained that the path would reveal itself one honest step at a time.', 'A WISE GUIDE', 'sparkle', 'curious', 'warm'),
+      storyBeat('The Hill of Heavy Stones', 'lead', 'The first path climbed a steep hill covered in stones. The friends tried pushing together, but the stones only rolled back. They stopped, studied the slope, and found a narrow path around it.', 'A BETTER WAY', 'boing', 'thinking', 'determined'),
+      storyBeat('The Keeper’s Difficult Request', 'side', 'At the gate, a shy forest keeper asked them to return a lost seed before passing. The seed held the key to the valley light, and its hiding place was connected to ' + topic.keySecret, 'HELP THE KEEPER', 'chime', 'curious', 'worried'),
+      storyBeat('Choosing to Help First', 'lead', 'The friends could have hurried toward the bright tower, but they chose to search for the seed. They shared the lantern, listened for its faint glow, and found the seed beneath a fallen leaf.', 'KINDNESS FIRST', 'sparkle', 'determined', 'warm'),
+      storyBeat('The Seed’s Unexpected Power', 'side', 'When the seed returned to the keeper, the lantern shone across the whole path. The keeper revealed the final truth: ' + topic.twistDetail + ' The friends had brought the valley closer to saving itself.', 'THE TRUE SECRET', 'fanfare', 'surprised', 'happy'),
+      storyBeat('Light Returns to the Valley', 'lead', 'Together they planted the seed beside the fountain. A gentle ribbon of light flowed through the trees, waking flowers and guiding every lost creature home.', 'THE VALLEY GLOWS', 'sparkle', 'happy', 'excited'),
+      storyBeat('The Promise They Kept', 'side', 'The silver bird carried their thanks across the valley. The friends returned home knowing that ' + topic.takeaway + ' Their greatest reward was seeing the whole valley shine again.', 'A PROMISE KEPT', 'chime', 'warm', 'happy')
     ];
   } else {
-    // hidden-world-expedition / time-travel-discovery / mythic-fable-quest (all tailored to joyful funny kids storytelling!)
     beats = [
-      {
-        chapter: 'Pack Your Silly Backpack!',
-        speaker: 'lead',
-        leadEmo: 'excited',
-        sideEmo: 'happy',
-        leadPose: 'wave',
-        sidePose: 'jump',
-        badge: 'ADVENTURE!',
-        sfx: 'sparkle',
-        narration: `Hop on board, kids! Grab your snacks, tie your bouncy shoes, and get ready to laugh out loud at: ${topic.title}`
-      },
-      {
-        chapter: 'Whoa, Look at That!',
-        speaker: 'side',
-        leadEmo: 'surprised',
-        sideEmo: 'silly',
-        leadPose: 'point',
-        sidePose: 'talk',
-        badge: 'OMG FUNNY!',
-        sfx: 'boing',
-        narration: `Wait a second—rub your eyes and look! ${topic.hookFact} Hehehe, can you believe how silly and colorful this magical place is?`
-      },
-      {
-        chapter: 'The Bouncy Shortcut!',
-        speaker: 'lead',
-        leadEmo: 'silly',
-        sideEmo: 'laughing',
-        leadPose: 'jump',
-        sidePose: 'celebrate',
-        badge: 'BOING WHEE!',
-        sfx: 'slide-whistle',
-        narration: `Hop, skip, jump—WHEEE! Every step along the cartoon trail sounded like a funny musical xylophone, making our buddies burst into uncontrollable giggles!`
-      },
-      {
-        chapter: 'The Hilarious Secret!',
-        speaker: 'side',
-        leadEmo: 'laughing',
-        sideEmo: 'excited',
-        leadPose: 'idle',
-        sidePose: 'point',
-        badge: 'HAHAHA!!',
-        sfx: 'giggle',
-        narration: `And then they found out the funniest secret of the whole adventure! ${topic.keySecret} Both of them laughed so hard their hats popped straight into the air!`
-      },
-      {
-        chapter: 'A Funny Little Bump!',
-        speaker: 'lead',
-        leadEmo: 'surprised',
-        sideEmo: 'silly',
-        leadPose: 'jump',
-        sidePose: 'wave',
-        badge: 'OOPSIE!!',
-        sfx: 'honk',
-        narration: `HONK-HONK! Watch out for that wiggly puddle! Oopsie-daisy—one goofy slip sent them spinning in a giant ticklish tornado of sparkles and rainbow bubbles!`
-      },
-      {
-        chapter: 'The Happiest Surprise!',
-        speaker: 'side',
-        leadEmo: 'laughing',
-        sideEmo: 'laughing',
-        leadPose: 'celebrate',
-        sidePose: 'jump',
-        badge: 'YAY!!',
-        sfx: 'fanfare',
-        narration: `Just when things looked super silly, the best surprise ever happened! ${topic.twistDetail} Hooray! Everybody clapped their paws and cheered!`
-      },
-      {
-        chapter: 'Giggle-Time Dance Party!',
-        speaker: 'lead',
-        leadEmo: 'laughing',
-        sideEmo: 'excited',
-        leadPose: 'celebrate',
-        sidePose: 'celebrate',
-        badge: 'DANCE PARTY!',
-        sfx: 'pop',
-        narration: `The friends celebrated with a little victory dance beside the glowing discovery. Their laughter echoed through the valley as the adventure came to a close.`
+      storyBeat('A New Adventure Begins', 'lead', topic.title + ' The friends discovered that ' + topic.hookFact + ' They set off to understand what had happened.', 'ADVENTURE!', 'sparkle'),
+      storyBeat('The First Strange Clue', 'side', topic.keySecret + ' The clue pointed toward a place neither friend had noticed before.', 'A CLUE!', 'pop'),
+      storyBeat('A Problem on the Path', 'lead', 'Their route was blocked, so they paused and studied the surroundings instead of rushing ahead.', 'WHAT NOW?', 'boing'),
+      storyBeat('A Careful New Plan', 'side', 'They combined what each had noticed and found a safe way forward.', 'TEAM PLAN!', 'chime'),
+      storyBeat('The Hidden Detail', 'lead', 'One small detail changed everything: ' + topic.twistDetail, 'THE TWIST!', 'fanfare'),
+      storyBeat('Working It Out Together', 'side', 'The friends used their discovery to solve the problem and help the others nearby.', 'TOGETHER!', 'sparkle'),
+      storyBeat('A Bright Ending', 'lead', 'The place returned to calm, and the friends celebrated the solution they had earned.', 'WE DID IT!', 'fanfare'),
+      storyBeat('What They Learned', 'side', topic.takeaway, 'THE LESSON', 'chime', 'warm', 'happy')
+    ];
+  }me to a close.`
       },
       {
         chapter: 'Sweet Lesson to Remember!',
