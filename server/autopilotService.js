@@ -34,7 +34,7 @@ const DEFAULT_CONFIG = {
     logoOpacity: 0.94,
     showSubtitles: true,
     outroHeadline: "Don't Forget to LIKE & SUBSCRIBE!",
-    outroSubline: 'Ring the bell for a brand-new 5-minute cartoon every day!'
+    outroSubline: 'Join us for a brand-new 5-minute cartoon adventure every day!'
   },
   lastRunDate: null,
   lastRunStatus: null

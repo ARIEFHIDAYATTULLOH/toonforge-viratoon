@@ -227,7 +227,7 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
   const madeForKids = typeof project.seo?.madeForKids === 'boolean' ? project.seo.madeForKids : true;
 
   const engagementBlock = madeForKids
-    ? `✨ Enjoyed this original 5-minute animated comedy? Explore our channel ${project.brand.channelName} for brand-new adventures every day!`
+    ? `✨ Enjoyed this adventure? Tap LIKE and SUBSCRIBE to ${project.brand.channelName} for more original animated stories!`
     : `💬 QUESTION OF THE DAY:
 Which plot twist or funny moment in "${project.title}" caught you off guard? Drop a comment below — we pick our favorite viewer ideas for upcoming episodes!
 
