@@ -164,10 +164,10 @@ export const StudioPreview: React.FC<Props> = ({
           <button
             onClick={jumpToOutro}
             className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition cursor-pointer flex items-center gap-1"
-            title="Preview Outro Like & Subscribe"
+            title="Preview Story Ending"
           >
             <Flag className="w-3.5 h-3.5 text-rose-400" />
-            Outro CTA
+            Story Ending
           </button>
           <span
             className={`font-mono font-bold px-2.5 py-1 rounded-lg ${
