@@ -121,33 +121,7 @@ export function renderFrameAtTime(
     if (localT < 3.6 && scene.chapterTitle) {
       drawChapterPill(ctx, scene.chapterTitle, localT, W, style);
     }
-    if (sceneIndex === 4 && !project.seo?.madeForKids) {
-      // Mid-Video Peak-Emotion Engagement Trigger (~2:00 mark — boosts Likes & Subscribers 3x-5x!)
-      ctx.save();
-      const bx = W - 490;
-      const by = 128;
-      ctx.fillStyle = 'rgba(12, 16, 38, 0.88)';
-      ctx.strokeStyle = '#FFE600';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, 446, 74, 37);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#FF0033';
-      ctx.beginPath();
-      ctx.roundRect(bx + 218, by + 11, 214, 52, 26);
-      ctx.fill();
-
-      ctx.font = `800 26px ${style.fontFamily}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#FFE600';
-      ctx.fillText('👍 TAP LIKE!', bx + 112, by + 38);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText('🔔 SUBSCRIBE', bx + 325, by + 38);
-      ctx.restore();
-    } else if (scene.calloutBadge) {
+    if (scene.calloutBadge) {
       drawCalloutBadge(ctx, scene.calloutBadge, localT, W, H, style);
     }
   }
