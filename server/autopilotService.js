@@ -33,7 +33,7 @@ const DEFAULT_CONFIG = {
     logoSize: 1.0,
     logoOpacity: 0.94,
     showSubtitles: true,
-    outroHeadline: "Don't Forget to LIKE & SUBSCRIBE!",
+    outroHeadline: 'See You Next Time!',
     outroSubline: 'Join us for a brand-new 5-minute cartoon adventure every day!'
   },
   lastRunDate: null,

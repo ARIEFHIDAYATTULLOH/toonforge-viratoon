@@ -649,12 +649,12 @@ export const YouTubePublishSuite: React.FC<Props> = ({
             <label className="flex items-center justify-between rounded-xl bg-slate-900/70 border border-white/10 px-3.5 py-2.5 cursor-pointer">
               <div>
                 <p className="text-xs font-semibold text-white">Made for Kids (COPPA)</p>
-                <p className="text-[11px] text-slate-400">Keep OFF for General/Family audiences to enable comments & higher RPM.</p>
+                <p className="text-[11px] text-slate-400">ViraToon is a child-directed channel. This setting stays enabled.</p>
               </div>
               <input
                 type="checkbox"
-                checked={project.seo.madeForKids}
-                onChange={(e) => onUpdateSeo({ madeForKids: e.target.checked })}
+                checked={true}
+                disabled
                 className="w-4 h-4 accent-violet-500"
               />
             </label>

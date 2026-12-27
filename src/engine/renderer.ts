@@ -93,20 +93,31 @@ export function renderFrameAtTime(
   if (scene.type === 'intro') {
     drawIntroSequence(ctx, project, scene, localT, progress, W, H);
   } else if (scene.type === 'outro') {
-    drawOutroSequence(ctx, project, scene, localT, progress, W, H);
+    // Neutral closing card for child-directed stories. No engagement CTA graphics.
+    ctx.fillStyle = 'rgba(10, 14, 32, 0.38)';
+    ctx.fillRect(0, 0, W, H);
+    const headline = project.brand.outroHeadline || 'See You Next Time!';
+    ctx.save();
+    ctx.translate(W / 2, 155);
+    ctx.font = `700 76px ${style.fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 18;
+    ctx.strokeText(headline, 0, 0);
+    const hGrad = ctx.createLinearGradient(0, -38, 0, 38);
+    hGrad.addColorStop(0, '#FFE066');
+    hGrad.addColorStop(1, '#FF6B35');
+    ctx.fillStyle = hGrad;
+    ctx.fillText(headline, 0, 0);
+    ctx.font = `700 30px ${style.fontFamily}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(project.brand.outroSubline || 'A new adventure is waiting around the corner.', 0, 72);
+    ctx.restore();
+
   } else {
-    drawStoryStage(ctx, project, scene, active.index, localT, progress, W, H);
-  }
-
-  ctx.restore(); // end camera transform
-
-  // 3. Scene Entry Transition (first 0.75s of scene)
-  if (localT < 0.75 && active.index > 0) {
-    drawSceneTransition(ctx, scene.transition, localT / 0.75, W, H, style.palette.ink, style.palette.accent1);
-  }
-
-  // 4. Story Chapter Banner & Callout Badge (non-intro/outro)
-  if (scene.type === 'story') {
+    // Story scene overlays: Chapter pill + Mid-Roll High-Conversion LIKE & SUBSCRIBE Badge (Scene 4 peak twist!) or Callout Word
     if (localT < 3.6 && scene.chapterTitle) {
       drawChapterPill(ctx, scene.chapterTitle, localT, W, style);
     }
@@ -115,28 +126,27 @@ export function renderFrameAtTime(
     }
   }
 
-  // 5. Stylized Cinematic English Subtitles with Active Word Tracking
+  // Stylized English Subtitles (skipped when FFmpeg burns live time-synced .SRT captions!)
   if (project.brand.showSubtitles && scene.narration.trim() && scene.type !== 'intro') {
     drawSubtitles(ctx, scene, progress, W, H, style);
   }
 
-  // 6. PERSISTENT TOP-LEFT LOGO WATERMARK (Always visible 0:00 -> 5:00!)
+  // Persistent Top-Left Logo Watermark (Always 0:00 -> 5:00!)
   drawTopLeftLogo(ctx, project.brand, clampedTime, logoImage || null, style);
 
-  // 7. Subtle Progress Bar at Very Bottom Edge (modern international YouTube feel)
+  // Subtle Bottom Progress Bar
   const barProgress = clampedTime / Math.max(1, totalDur);
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
   ctx.fillRect(0, H - 7, W, 7);
-  const barGrad = ctx.createLinearGradient(0, 0, W * barProgress, 0);
-  barGrad.addColorStop(0, style.palette.accent2);
-  barGrad.addColorStop(1, style.palette.accent1);
-  ctx.fillStyle = barGrad;
+  ctx.fillStyle = style.palette.accent1;
   ctx.fillRect(0, H - 7, W * barProgress, 7);
 
   ctx.restore();
 }
 
-// Transparent Overlay-Only Renderer (composited cleanly over REAL 3D Pixar AI Video / Images!)
+
+// Transparent overlay renderer for compositing titles, chapter labels, subtitles and branding
+// over externally generated AI footage. It intentionally does not paint an opaque background.
 export function renderTransparentOverlayAtTime(
   ctx: CanvasRenderingContext2D,
   project: VideoProject,
@@ -154,254 +164,35 @@ export function renderTransparentOverlayAtTime(
   const active =
     timeline.find((t) => clampedTime >= t.startTime && clampedTime < t.endTime) ||
     timeline[timeline.length - 1];
-
-  const { scene, index: sceneIndex } = active;
+  const { scene } = active;
   const localT = clampedTime - active.startTime;
   const progress = Math.max(0, Math.min(1, localT / Math.max(0.1, scene.duration)));
   const style = ART_STYLES[project.artStyle];
-
-  ctx.clearRect(0, 0, width, height);
-  ctx.save();
-  ctx.scale(width / 1920, height / 1080);
   const W = 1920;
   const H = 1080;
 
+  ctx.clearRect(0, 0, width, height);
+  ctx.save();
+  ctx.scale(width / W, height / H);
+
   if (scene.type === 'intro') {
-    // Clean Puffy 3D Intro Title Card Floating Over Real 3D Pixar Video!
-    const pop = easeOutBack(Math.min(1, localT / 0.9));
-    ctx.save();
-    // Subtle lower & center scrim so title pops over bright 3D Pixar footage
-    const scrim = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.45, 760);
-    scrim.addColorStop(0, 'rgba(10, 16, 38, 0.48)');
-    scrim.addColorStop(1, 'rgba(10, 16, 38, 0)');
-    ctx.fillStyle = scrim;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.translate(W / 2, H * 0.30);
-    ctx.scale(pop, pop);
-
-    ctx.font = `700 84px ${style.fontFamily}`;
-    let titleLines = wrapText(ctx, project.title, 1260).slice(0, 3);
-    const fs = titleLines.length >= 3 ? 74 : 88;
-    const step = titleLines.length >= 3 ? 88 : 104;
-    ctx.font = `700 ${fs}px ${style.fontFamily}`;
-    titleLines = wrapText(ctx, project.title, 1260).slice(0, 3);
-
-    const startY = titleLines.length >= 3 ? -96 : -54 - (titleLines.length - 1) * 40;
-    const tagText = (project.episodeTag || 'ORIGINAL 3D KIDS CARTOON').toUpperCase();
-    ctx.font = `700 26px ${style.fontFamily}`;
-    const tagW = ctx.measureText(tagText).width + 64;
-    const pillY = startY - fs * 0.72 - 70;
-
-    ctx.fillStyle = style.palette.accent1;
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(-tagW / 2, pillY, tagW, 54, 27);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tagText, 0, pillY + 27);
-
-    ctx.font = `700 ${fs}px ${style.fontFamily}`;
-    titleLines.forEach((line, i) => {
-      const ly = startY + i * step;
-      ctx.save();
-      ctx.shadowColor = 'rgba(12, 20, 48, 0.45)';
-      ctx.shadowBlur = 20;
-      ctx.shadowOffsetY = 10;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 22;
-      ctx.lineJoin = 'round';
-      ctx.strokeText(line, 0, ly);
-      ctx.restore();
-
-      const tGrad = ctx.createLinearGradient(0, ly - 44, 0, ly + 44);
-      tGrad.addColorStop(0, '#FFE066');
-      tGrad.addColorStop(0.55, '#FF9F1C');
-      tGrad.addColorStop(1, '#FF595E');
-      ctx.fillStyle = tGrad;
-      ctx.fillText(line, 0, ly);
-    });
-
-    if (project.subtitle) {
-      const subY = startY + (titleLines.length - 1) * step + 96;
-      ctx.font = `700 32px ${style.fontFamily}`;
-      const subW = Math.min(1160, ctx.measureText(project.subtitle).width + 72);
-      ctx.fillStyle = 'rgba(12, 18, 42, 0.80)';
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.roundRect(-subW / 2, subY - 30, subW, 60, 30);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(project.subtitle, 0, subY);
-    }
-    ctx.restore();
+    drawIntroSequence(ctx, project, scene, localT, progress, W, H);
   } else if (scene.type === 'outro') {
-    // Outro End-Screen Overlay (Like & Subscribe + Bell + End-Screen Cards) over real 3D Pixar footage!
-    ctx.fillStyle = 'rgba(10, 14, 32, 0.46)';
-    ctx.fillRect(0, 0, W, H);
-
-    const headline = project.brand.outroHeadline || "Don't Forget to LIKE & SUBSCRIBE!";
-    ctx.save();
-    ctx.translate(W / 2, 155);
-    ctx.font = `700 76px ${style.fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 18;
-    ctx.strokeText(headline, 0, 0);
-    const hGrad = ctx.createLinearGradient(0, -38, 0, 38);
-    hGrad.addColorStop(0, '#FFE066');
-    hGrad.addColorStop(1, '#FF6B35');
-    ctx.fillStyle = hGrad;
-    ctx.fillText(headline, 0, 0);
-
-    ctx.font = `700 30px ${style.fontFamily}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(
-      project.brand.outroSubline || 'Ring the bell for a hilarious new 5-minute cartoon every day!',
-      0,
-      72
-    );
-    ctx.restore();
-
-    // Two YouTube End-Screen Standard Frames
-    const cardW = 500;
-    const cardH = 282;
-    const cardY = 300;
-    [
-      { x: 145, label: 'WATCH NEXT EPISODE', badge: 'NEXT CARTOON' },
-      { x: W - 145 - cardW, label: 'FUNNY KIDS PLAYLIST', badge: 'MORE LAUGHS' }
-    ].forEach((card, idx) => {
-      ctx.save();
-      ctx.translate(card.x, cardY);
-      ctx.fillStyle = 'rgba(10, 16, 36, 0.42)';
-      ctx.strokeStyle = idx === 0 ? '#38BDF8' : '#FFD166';
-      ctx.lineWidth = 5;
-      ctx.setLineDash([16, 10]);
-      ctx.beginPath();
-      ctx.roundRect(0, 0, cardW, cardH, 24);
-      ctx.fill();
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = `700 24px ${style.fontFamily}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(card.label, cardW / 2, cardH - 34);
-      ctx.restore();
-    });
-
-    // Animated LIKE + SUBSCRIBE + BELL CTA Buttons
-    const ctaY = 745;
-    const pulse = 1 + Math.sin(localT * 6) * 0.05;
-    ctx.save();
-    ctx.translate(W / 2 - 330, ctaY);
-    ctx.fillStyle = '#2563EB';
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(-125, -46, 250, 92, 46);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 36px ${style.fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('👍  LIKE', 0, 2);
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(W / 2, ctaY);
-    ctx.scale(pulse, pulse);
-    ctx.fillStyle = '#FF0033';
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.roundRect(-185, -52, 370, 104, 52);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 42px ${style.fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('SUBSCRIBE', 0, 2);
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(W / 2 + 280, ctaY);
-    ctx.fillStyle = '#F59E0B';
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(0, 0, 50, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.rotate(Math.sin(localT * 14) * 0.2);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 44px ${style.fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('🔔', 0, 3);
-    ctx.restore();
+    drawOutroSequence(ctx, project, scene, localT, progress, W, H);
   } else {
-    // Story scene overlays: Chapter pill + Mid-Roll High-Conversion LIKE & SUBSCRIBE Badge (Scene 4 peak twist!) or Callout Word
     if (localT < 3.6 && scene.chapterTitle) {
       drawChapterPill(ctx, scene.chapterTitle, localT, W, style);
     }
-    if (sceneIndex === 4 && !project.seo?.madeForKids) {
-      // Mid-Video Peak-Emotion Engagement Trigger (~2:00 mark — boosts Likes & Subscribers 3x-5x!)
-      ctx.save();
-      const bx = W - 490;
-      const by = 128;
-      ctx.fillStyle = 'rgba(12, 16, 38, 0.88)';
-      ctx.strokeStyle = '#FFE600';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, 446, 74, 37);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#FF0033';
-      ctx.beginPath();
-      ctx.roundRect(bx + 218, by + 11, 214, 52, 26);
-      ctx.fill();
-
-      ctx.font = `800 26px ${style.fontFamily}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#FFE600';
-      ctx.fillText('👍 TAP LIKE!', bx + 112, by + 38);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText('🔔 SUBSCRIBE', bx + 325, by + 38);
-      ctx.restore();
-    } else if (scene.calloutBadge) {
+    if (scene.calloutBadge) {
       drawCalloutBadge(ctx, scene.calloutBadge, localT, W, H, style);
     }
   }
 
-  // Stylized English Subtitles (skipped when FFmpeg burns live time-synced .SRT captions!)
   if (!options?.skipSubtitles && project.brand.showSubtitles && scene.narration.trim() && scene.type !== 'intro') {
     drawSubtitles(ctx, scene, progress, W, H, style);
   }
 
-  // Persistent Top-Left Logo Watermark (Always 0:00 -> 5:00!)
   drawTopLeftLogo(ctx, project.brand, clampedTime, logoImage || null, style);
-
-  // Subtle Bottom Progress Bar
-  const barProgress = clampedTime / Math.max(1, totalDur);
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  ctx.fillRect(0, H - 7, W, 7);
-  ctx.fillStyle = style.palette.accent1;
-  ctx.fillRect(0, H - 7, W * barProgress, 7);
-
   ctx.restore();
 }
 
@@ -725,12 +516,9 @@ function drawOutroSequence(
 ) {
   const style = ART_STYLES[project.artStyle];
   const pop = easeOutBack(Math.min(1, localT / 0.85));
-
-  // Soft cinematic backdrop overlay so end-screen cards pop clearly
-  ctx.fillStyle = 'rgba(10, 12, 28, 0.56)';
+  ctx.fillStyle = 'rgba(10, 12, 28, 0.38)';
   ctx.fillRect(0, 0, W, H);
 
-  // Celebrating Confetti Particles
   for (let i = 0; i < 36; i++) {
     const cx = ((i * 197.3) % W) + Math.sin(localT * 2 + i) * 35;
     const cy = ((localT * (95 + (i % 4) * 35) + i * 71) % (H + 80)) - 40;
@@ -743,11 +531,10 @@ function drawOutroSequence(
     ctx.restore();
   }
 
-  // Top Headline: "DON'T FORGET TO LIKE & SUBSCRIBE!"
   ctx.save();
   ctx.translate(W / 2, 162);
   ctx.scale(pop, pop);
-  const headline = project.brand.outroHeadline || "Don't Forget to LIKE & SUBSCRIBE!";
+  const headline = project.brand.outroHeadline || 'See You Next Time!';
   ctx.font = `700 78px ${style.fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -760,132 +547,11 @@ function drawOutroSequence(
   hGrad.addColorStop(1, '#FFE66D');
   ctx.fillStyle = hGrad;
   ctx.fillText(headline, 0, 0);
-
   ctx.font = `600 32px ${style.fontFamily}`;
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillText(
-    project.brand.outroSubline || 'Tap the Bell Icon so you never miss our next 5-minute cartoon!',
-    0,
-    72
-  );
+  ctx.fillText(project.brand.outroSubline || 'A new adventure is waiting around the corner.', 0, 72);
   ctx.restore();
 
-  // Two YouTube End-Screen Standard Video Card Frames (left & right upper-middle)
-  const cardW = 520;
-  const cardH = 294;
-  const cardY = 310;
-  const cards = [
-    { x: 155, label: 'WATCH NEXT EPISODE', badge: 'RECOMMENDED' },
-    { x: W - 155 - cardW, label: 'POPULAR PLAYLIST', badge: 'BINGE SERIES' }
-  ];
-
-  cards.forEach((card, idx) => {
-    const hover = Math.sin(localT * 2.5 + idx * 1.5) * 5;
-    ctx.save();
-    ctx.translate(card.x, cardY + hover);
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.strokeStyle = idx === 0 ? style.palette.accent2 : style.palette.accent3;
-    ctx.lineWidth = 5;
-    ctx.setLineDash([16, 10]);
-    ctx.beginPath();
-    ctx.roundRect(0, 0, cardW, cardH, 24);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Badge
-    ctx.fillStyle = idx === 0 ? style.palette.accent2 : style.palette.accent1;
-    ctx.beginPath();
-    ctx.roundRect(24, 24, 210, 38, 19);
-    ctx.fill();
-    ctx.fillStyle = '#0D0E1F';
-    ctx.font = `700 18px ${style.fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(card.badge, 129, 43);
-
-    // Play Triangle icon in center
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath();
-    ctx.arc(cardW / 2, cardH / 2 + 8, 42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = style.palette.ink;
-    ctx.beginPath();
-    ctx.moveTo(cardW / 2 - 12, cardH / 2 - 8);
-    ctx.lineTo(cardW / 2 + 18, cardH / 2 + 8);
-    ctx.lineTo(cardW / 2 - 12, cardH / 2 + 24);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 24px ${style.fontFamily}`;
-    ctx.fillText(card.label, cardW / 2, cardH - 34);
-    ctx.restore();
-  });
-
-  // Animated Center CTA Stack: LIKE + SUBSCRIBE + BELL
-  const ctaY = 740;
-  const subPulse = 1 + Math.sin(localT * 6) * 0.055;
-  const bellRing = Math.sin(localT * 14) * 0.22;
-
-  // LIKE Button (Left of Subscribe)
-  ctx.save();
-  ctx.translate(W / 2 - 335, ctaY);
-  ctx.scale(1 + Math.sin(localT * 5 + 1) * 0.05, 1 + Math.sin(localT * 5 + 1) * 0.05);
-  ctx.fillStyle = '#2563EB';
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.roundRect(-130, -48, 260, 96, 48);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 38px ${style.fontFamily}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('👍  LIKE', 0, 2);
-  ctx.restore();
-
-  // RED SUBSCRIBE BUTTON (Center)
-  ctx.save();
-  ctx.translate(W / 2, ctaY);
-  ctx.scale(subPulse, subPulse);
-  ctx.shadowColor = 'rgba(255, 0, 51, 0.55)';
-  ctx.shadowBlur = 28;
-  ctx.fillStyle = '#FF0033';
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.roundRect(-185, -54, 370, 108, 54);
-  ctx.fill();
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 44px ${style.fontFamily}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('SUBSCRIBE', 0, 2);
-  ctx.restore();
-
-  // RINGING NOTIFICATION BELL (Right of Subscribe)
-  ctx.save();
-  ctx.translate(W / 2 + 285, ctaY);
-  ctx.fillStyle = '#F59E0B';
-  ctx.strokeStyle = '#FFFFFF';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(0, 0, 52, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.rotate(bellRing);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = `700 46px ${style.fontFamily}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('🔔', 0, 3);
-  ctx.restore();
-
-  // Celebrating Hero Character waving goodbye in center-middle
   drawCartoonCharacter({
     ctx,
     characterId: scene.leadCharacter,
