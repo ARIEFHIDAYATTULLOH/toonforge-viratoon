@@ -1,19 +1,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Run locally (`node server/show-cloud-secrets.js`) to view the 5 exact secrets to paste into GitHub Repository Secrets.
-// NEVER commit the output of this script to Git!
+// This helper intentionally reports presence only. Never print API keys or OAuth tokens
+// into a terminal transcript, screenshot, support ticket, or CI log.
 const apPath = path.resolve(process.cwd(), '.toonforge-autopilot.json');
 const ytPath = path.resolve(process.cwd(), '.toonforge-youtube-auth.json');
-
 const ap = fs.existsSync(apPath) ? JSON.parse(fs.readFileSync(apPath, 'utf-8')) : {};
 const yt = fs.existsSync(ytPath) ? JSON.parse(fs.readFileSync(ytPath, 'utf-8')) : {};
 
-console.log('\n=== 5 GITHUB REPOSITORY SECRETS FOR CLOUD AUTOPILOT ===');
-console.log('Add these at: GitHub Repo -> Settings -> Secrets and variables -> Actions -> New repository secret\n');
-console.log('1) HF_TOKEN              =', ap.hfToken || '(MISSING)');
-console.log('2) GEMINI_API_KEY        =', ap.geminiApiKey || '(MISSING)');
-console.log('3) YOUTUBE_CLIENT_ID     =', yt.clientId || '(MISSING)');
-console.log('4) YOUTUBE_CLIENT_SECRET =', yt.clientSecret || '(MISSING)');
-console.log('5) YOUTUBE_REFRESH_TOKEN =', yt.tokens?.refresh_token || '(MISSING — Reconnect YouTube in Tab 5)');
-console.log('\n========================================================\n');
+const checks = [
+  ['HF_TOKEN', Boolean(ap.hfToken)],
+  ['GEMINI_API_KEY', Boolean(ap.geminiApiKey)],
+  ['YOUTUBE_CLIENT_ID', Boolean(yt.clientId)],
+  ['YOUTUBE_CLIENT_SECRET', Boolean(yt.clientSecret)],
+  ['YOUTUBE_REFRESH_TOKEN', Boolean(yt.tokens?.refresh_token)]
+];
+
+console.log('ViraToon cloud secret readiness (values are never displayed):');
+for (const [name, present] of checks) {
+  console.log(`${present ? '[FOUND]' : '[MISSING]'} ${name}`);
+}
+console.log('\nAdd the required values directly in GitHub → Settings → Secrets and variables → Actions.');
+console.log('Optional integrations: CF_ACCOUNT_ID, CF_API_TOKEN, GROQ_API_KEY.');
