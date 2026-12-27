@@ -264,7 +264,7 @@ ${hashtags.join(' ')}`;
     madeForKids,
     privacyStatus: 'private',
     // Comments are disabled on Made for Kids videos; do not generate a pinned-comment prompt.
-    pinnedComment: madeForKids ? null : `Which moment in "${project.title}" made you laugh the hardest? Tell us below!`,
+    pinnedComment: madeForKids ? '' : `Which moment in "${project.title}" made you laugh the hardest? Tell us below!`,
     thumbnailHeadline: thumbHead,
     thumbnailSubtext: 'NEW 5-MIN 3D EPISODE'
   };
