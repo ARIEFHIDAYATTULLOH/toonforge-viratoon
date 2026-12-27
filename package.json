@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "100% Free Non-Generic 5-Minute Cartoon Video Studio & International YouTube Publisher",
+  "description": "Original cartoon production studio and YouTube publishing workflow",
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "node server/index.js",
