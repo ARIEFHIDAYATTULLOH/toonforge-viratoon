@@ -267,7 +267,7 @@ export default function App() {
           <div className="flex items-center gap-2.5 text-xs">
             <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-300">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              Intro Title • Top-Left Logo • Like & Subscribe Outro
+              Intro Title • Top-Left Logo • Story Ending
             </div>
             <div className="px-3 py-1.5 rounded-xl bg-violet-500/15 border border-violet-500/35 font-mono font-bold text-violet-200">
               Duration: {formatTimestamp(totalDuration)}
