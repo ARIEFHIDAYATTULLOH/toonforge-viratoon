@@ -223,8 +223,8 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
     }
   }
 
-  // Default: Family / All-Ages Animated Comedy (unlocks Comments, Notification Bell, End-Screen Subscribe Cards & 3x-5x higher RPM!)
-  const madeForKids = typeof project.seo?.madeForKids === 'boolean' ? project.seo.madeForKids : false;
+  // Audience classification must reflect the actual intended audience. Never infer "not made for kids" to chase engagement or ad rates.
+  const madeForKids = typeof project.seo?.madeForKids === 'boolean' ? project.seo.madeForKids : true;
 
   const engagementBlock = madeForKids
     ? `✨ Enjoyed this original 5-minute animated comedy? Explore our channel ${project.brand.channelName} for brand-new adventures every day!`
@@ -263,7 +263,8 @@ ${hashtags.join(' ')}`;
     language: 'en',
     madeForKids,
     privacyStatus: 'private',
-    pinnedComment: `😂 Be honest — which moment in "${project.title}" made you laugh the hardest? Tell us the timestamp below! 👇🔥`,
+    // Comments are disabled on Made for Kids videos; do not generate a pinned-comment prompt.
+    pinnedComment: madeForKids ? null : `Which moment in "${project.title}" made you laugh the hardest? Tell us below!`,
     thumbnailHeadline: thumbHead,
     thumbnailSubtext: 'NEW 5-MIN 3D EPISODE'
   };
