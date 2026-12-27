@@ -34,6 +34,9 @@ import { renderPixarCinemaMaster } from './pixarVideoComposer.js';
 
 const PORT = Number(process.env.PORT || 3456);
 const HOST = process.env.HOST || '127.0.0.1';
+if (!['127.0.0.1', 'localhost', '::1'].includes(HOST)) {
+  throw new Error('ToonForge API is local-only. Do not expose it on a public or LAN interface.');
+}
 const OUTPUTS_DIR = path.resolve(process.cwd(), 'outputs');
 fs.mkdirSync(OUTPUTS_DIR, { recursive: true });
 
@@ -183,17 +186,23 @@ app.get('/api/youtube/oauth2callback', async (req, res) => {
     return res.status(400).send('Missing OAuth code. Please try connecting again.');
   }
   try {
-    const { channelTitle } = await handleOAuthCallback(String(code));
+    const { channelTitle } = await handleOAuthCallback(String(code), String(req.query.state || ''));
+    const safeChannelTitle = String(channelTitle || 'YouTube channel')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const channelTitleJson = JSON.stringify(channelTitle || 'YouTube channel')
+      .replace(/</g, '\\u003c').replace(/>/g, '\\u003e')
+      .replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
     res.send(`
       <html>
         <body style="font-family:sans-serif;background:#090B12;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;">
           <div style="background:#141827;padding:32px 44px;border-radius:18px;border:1px solid #2e3454;">
             <h2 style="color:#4ECDC4;margin-top:0;">YouTube Connected!</h2>
-            <p>Signed in to channel: <strong>${channelTitle}</strong></p>
+            <p>Signed in to channel: <strong>${safeChannelTitle}</strong></p>
             <p style="color:#94a3b8;font-size:14px;">You can close this window and return to ToonForge Studio.</p>
             <script>
               if (window.opener) {
-                window.opener.postMessage({ type: 'TOONFORGE_YT_CONNECTED', channelTitle: ${JSON.stringify(channelTitle)} }, '*');
+                window.opener.postMessage({ type: 'TOONFORGE_YT_CONNECTED', channelTitle: ${channelTitleJson} }, window.location.origin);
               }
               setTimeout(() => window.close(), 1800);
             </script>
