@@ -802,7 +802,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'talk',
         badge: 'BIG SMILE!',
         sfx: 'chime',
-        narration: `And remember, little friends: ${topic.takeaway} What made you giggle the most today? Tell us with your parents in the comments below!`
+        narration: `And remember, little friends: ${topic.takeaway} What made you giggle the most today? Share your favorite moment with a grown-up!`
       }
     ];
   } else if (archetype === 'mystery-whodunit') {
@@ -860,7 +860,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'talk',
         badge: 'YOUR GUESS!',
         sfx: 'giggle',
-        narration: `Quick, kids! Shout your funniest guess at the screen! Do you think it was a dancing dinosaur, a ticklish octopus, or a super silly best friend? Let’s peek around the corner!`
+        narration: `Quick, kids! Think of your funniest guess! Was it a dancing dinosaur, a ticklish octopus, or a super silly best friend? Let’s peek around the corner!`
       },
       {
         chapter: 'Caught Red-Handed!',
@@ -1065,7 +1065,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'talk',
         badge: 'SO SWEET!',
         sfx: 'chime',
-        narration: `What a wonderful five-minute cartoon! Always remember: ${topic.takeaway} Ask mom or dad to tell us your favorite funny part in the comments!`
+        narration: `What a wonderful five-minute cartoon! Always remember: ${topic.takeaway} Tell a grown-up which part made you smile!`
       }
     ];
   }
@@ -1085,11 +1085,32 @@ function buildFunnyKidsScenes(params: {
               ? 'enchanted-forest'
               : 'sunny-meadow-park';
 
+  const hookScene: Scene = {
+    id: 'scene-cold-open',
+    type: 'intro',
+    chapterTitle: 'The Big Uh-Oh!',
+    duration: 3.5,
+    background: lockedBg,
+    camera: 'dramatic-push',
+    transition: 'comic-slash',
+    leadCharacter: lead,
+    sideCharacter: side,
+    speakingCharacter: 'lead',
+    leadEmotion: 'surprised',
+    sideEmotion: 'surprised',
+    leadPose: 'jump',
+    sidePose: 'point',
+    narration: `${topic.hookFact} What will our friends do?`,
+    calloutBadge: 'UH-OH!',
+    prop: 'none',
+    sfxCue: 'boing'
+  };
+
   const introScene: Scene = {
     id: 'scene-intro',
     type: 'intro',
-    chapterTitle: 'Intro',
-    duration: 5.5,
+    chapterTitle: 'The Adventure Begins',
+    duration: 2.5,
     background: lockedBg,
     camera: 'zoom-in',
     transition: 'cross-fade',
@@ -1100,7 +1121,7 @@ function buildFunnyKidsScenes(params: {
     sideEmotion: 'excited',
     leadPose: 'wave',
     sidePose: 'wave',
-    narration: `Wait until you see what happens in ${topic.title}!`,
+    narration: `${topic.title}!`,
     prop: pickProp(0),
     sfxCue: 'fanfare'
   };
@@ -1141,12 +1162,12 @@ function buildFunnyKidsScenes(params: {
     sideEmotion: 'excited',
     leadPose: 'celebrate',
     sidePose: 'wave',
-    narration: `Thanks for joining ${channelName} today! If you enjoyed this adventure, tap Like and Subscribe for another original story. See you next time, friends!`,
+    narration: `Thanks for joining ${channelName} today! Keep exploring and enjoy another original story soon. See you next time, friends!`,
     prop: 'none',
     sfxCue: 'fanfare'
   };
 
-  return calibrateToExactDuration([introScene, ...storyScenes, outroScene], 300);
+  return calibrateToExactDuration([hookScene, introScene, ...storyScenes, outroScene], 300);
 }
 
 function createProceduralTopics(rng: () => number, usedTitles: Set<string>, seed: number): ViralTopicItem[] {
