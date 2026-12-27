@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { google } from 'googleapis';
 
 const CONFIG_PATH = path.resolve(process.cwd(), '.toonforge-youtube-auth.json');
@@ -65,15 +66,26 @@ export function createOAuthClient(config) {
 export function getAuthUrl() {
   const cfg = loadYouTubeConfig();
   const client = createOAuthClient(cfg);
+  const state = randomBytes(32).toString('hex');
+  saveYouTubeConfig({ oauthState: state });
   return client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
-    scope: SCOPES
+    scope: SCOPES,
+    state
   });
 }
 
-export async function handleOAuthCallback(code) {
+export async function handleOAuthCallback(code, returnedState) {
   const cfg = loadYouTubeConfig();
+  const expectedState = String(cfg.oauthState || '');
+  const actualState = String(returnedState || '');
+  const validState = expectedState.length === actualState.length &&
+    expectedState.length > 0 &&
+    timingSafeEqual(Buffer.from(expectedState), Buffer.from(actualState));
+  if (!validState) {
+    throw new Error('OAuth state validation failed. Restart the YouTube connection flow.');
+  }
   const client = createOAuthClient(cfg);
   const { tokens } = await client.getToken(code);
   client.setCredentials(tokens);
@@ -89,7 +101,7 @@ export async function handleOAuthCallback(code) {
     // Non-fatal if readonly channel info fails
   }
 
-  saveYouTubeConfig({ tokens, channelTitle });
+  saveYouTubeConfig({ tokens, channelTitle, oauthState: null });
   return { channelTitle };
 }
 
