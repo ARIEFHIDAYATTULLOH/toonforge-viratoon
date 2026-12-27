@@ -1156,12 +1156,12 @@ function createProceduralTopics(rng: () => number, usedTitles: Set<string>, seed
   const twists = ['the smallest helper knows the answer', 'the apparent villain was protecting everyone', 'the solution needs everyone to stay perfectly still', 'the map is actually a musical score', 'the missing object was hiding in plain sight', 'the team must ask their own reflection for help', 'the problem disappears when they share the task', 'the final clue is a sound, not a picture'];
   const used = new Set(Array.from(usedTitles).map((v) => v.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()));
   const topics: ViralTopicItem[] = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 120; i++) {
     const setting = settings[Math.floor(rng() * settings.length)];
     const phenomenon = phenomena[Math.floor(rng() * phenomena.length)];
     const mission = missions[Math.floor(rng() * missions.length)];
     const twist = twists[Math.floor(rng() * twists.length)];
-    const title = `The ${setting.replace(/^the /, '')}: ${phenomenon}!`;
+    const title = `The ${setting.replace(/^the /, '')}: ${phenomenon}! A Quest to ${mission}`;
     const normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     if (used.has(normalized) || topics.some((item) => item.title.toLowerCase() === title.toLowerCase())) continue;
     topics.push({
