@@ -70,11 +70,26 @@ export function loadAutopilotConfig() {
 
 export function saveAutopilotConfig(patch) {
   const current = loadAutopilotConfig();
+  const allowed = [
+    'enabled', 'scheduleTime', 'autoUploadYouTube', 'privacyStatus', 'resolution',
+    'durationMode', 'renderEngine', 'preferredNiche', 'aiProvider', 'geminiModel',
+    'ollamaUrl', 'ollamaModel'
+  ];
+  const safePatch = Object.fromEntries(
+    allowed.filter((key) => Object.prototype.hasOwnProperty.call(patch, key)).map((key) => [key, patch[key]])
+  );
+  // Empty password fields mean "keep the saved secret", never erase it accidentally.
+  if (typeof patch.hfToken === 'string' && patch.hfToken.trim()) safePatch.hfToken = patch.hfToken.trim();
+  if (typeof patch.geminiApiKey === 'string' && patch.geminiApiKey.trim()) safePatch.geminiApiKey = patch.geminiApiKey.trim();
   const next = {
     ...current,
-    ...patch,
-    brand: patch.brand ? { ...current.brand, ...patch.brand } : current.brand,
-    topicQueue: Array.isArray(patch.topicQueue) ? patch.topicQueue : current.topicQueue
+    ...safePatch,
+    brand: patch.brand && typeof patch.brand === 'object'
+      ? { ...current.brand, ...patch.brand }
+      : current.brand,
+    topicQueue: Array.isArray(patch.topicQueue)
+      ? patch.topicQueue.map((item) => String(item).trim()).filter(Boolean).slice(0, 200)
+      : current.topicQueue
   };
   fs.writeFileSync(AUTOPILOT_PATH, JSON.stringify(next, null, 2));
   return next;
@@ -82,10 +97,14 @@ export function saveAutopilotConfig(patch) {
 
 export function getAutopilotState() {
   const cfg = loadAutopilotConfig();
-  // Mask Gemini API key partially when sending to UI
+  // Never return credentials to the browser. The UI receives presence flags only.
+  const { geminiApiKey, hfToken, ...publicConfig } = cfg;
   const safeCfg = {
-    ...cfg,
-    hasGeminiKey: Boolean(cfg.geminiApiKey && cfg.geminiApiKey.trim())
+    ...publicConfig,
+    geminiApiKey: '',
+    hfToken: '',
+    hasGeminiKey: Boolean(geminiApiKey && geminiApiKey.trim()),
+    hasHfToken: Boolean(hfToken && hfToken.trim())
   };
   return { config: safeCfg, runtime: runtimeState };
 }
