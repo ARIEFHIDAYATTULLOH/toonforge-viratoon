@@ -750,7 +750,7 @@ function buildFunnyKidsScenes(params: {
         narration: `Wait a second! Look what happened next! ${topic.keySecret} Splat! Oh my goodness, have you ever seen anything that goofy in your entire life?`
       },
       {
-        chapter: 'Can You Help Us Laugh?',
+        chapter: 'Testing the Second Idea',
         speaker: 'lead',
         leadEmo: 'laughing',
         sideEmo: 'silly',
@@ -758,7 +758,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'jump',
         badge: 'HAHAHA!',
         sfx: 'giggle',
-        narration: `Hey kids watching at home! Can you make your silliest funny face right now and shout BOING with us? One, two, three—BOING! Hahaha, you are awesome!`
+        narration: `Their first test made the pancake wobble even harder. The friends tried a gentle tap, then a careful bounce, and watched closely for a pattern.`
       },
       {
         chapter: 'A Wacky Super Plan!',
@@ -802,7 +802,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'talk',
         badge: 'BIG SMILE!',
         sfx: 'chime',
-        narration: `And remember, little friends: ${topic.takeaway} What made you giggle the most today? Share your favorite moment with a grown-up!`
+        narration: `As the last giggles faded, the friends understood the lesson: ${topic.takeaway} They packed away their tools, proud of what they had learned together.`
       }
     ];
   } else if (archetype === 'mystery-whodunit') {
@@ -852,7 +852,7 @@ function buildFunnyKidsScenes(params: {
         narration: `Zooming in with the giant cartoon magnifying glass, their eyes popped wide open! ${topic.keySecret} No way! That is the funniest clue in cartoon history!`
       },
       {
-        chapter: 'Guess With Us, Kids!',
+        chapter: 'Comparing the Clues',
         speaker: 'lead',
         leadEmo: 'excited',
         sideEmo: 'happy',
@@ -860,7 +860,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'talk',
         badge: 'YOUR GUESS!',
         sfx: 'giggle',
-        narration: `Quick, kids! Think of your funniest guess! Was it a dancing dinosaur, a ticklish octopus, or a super silly best friend? Let’s peek around the corner!`
+        narration: `The detectives compared the strange footprints with the sounds near the window. One clue did not fit, so they followed the quieter trail toward the old music box.`
       },
       {
         chapter: 'Caught Red-Handed!',
@@ -893,7 +893,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'wave',
         badge: 'YAY FRIENDS!',
         sfx: 'sparkle',
-        narration: `What a giggly adventure! And here is our happy takeaway for today: ${topic.takeaway} Give your favorite friend a giant high-five right now!`
+        narration: `The case was closed, and the friends recorded what they had learned: ${topic.takeaway} Bram pinned the final clue into the detective notebook.`
       }
     ];
   } else if (archetype === 'rival-to-friends') {
@@ -1054,7 +1054,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'celebrate',
         badge: 'DANCE PARTY!',
         sfx: 'pop',
-        narration: `Stand up and wiggle with us, kids! Shake your shoulders, spin around once, and let out your biggest, happiest cartoon giggle—HEHEHE!`
+        narration: `The friends celebrated with a little victory dance beside the glowing discovery. Their laughter echoed through the valley as the adventure came to a close.`
       },
       {
         chapter: 'Sweet Lesson to Remember!',
@@ -1065,7 +1065,7 @@ function buildFunnyKidsScenes(params: {
         sidePose: 'talk',
         badge: 'SO SWEET!',
         sfx: 'chime',
-        narration: `What a wonderful five-minute cartoon! Always remember: ${topic.takeaway} Tell a grown-up which part made you smile!`
+        narration: `By the time the stars appeared, the friends had learned: ${topic.takeaway} They headed home with a new story to remember.`
       }
     ];
   }
