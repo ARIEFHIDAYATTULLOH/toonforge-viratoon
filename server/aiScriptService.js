@@ -31,6 +31,15 @@ function buildPrompt(project) {
   const leadName = CHARACTER_NAMES[leadChar] || 'Bibi';
   const sideName = CHARACTER_NAMES[sideChar] || 'Ollie';
   const madeForKids = Boolean(project.seo?.madeForKids);
+  const plotGuides = {
+    'mystery-whodunit': 'MYSTERY: open with an unexplained clue; investigate at least three distinct clues; let one clue mislead the friends harmlessly; reveal a surprising but fair explanation; resolve the mystery by connecting evidence.',
+    'time-travel-discovery': 'TIME DISCOVERY: introduce a clear time anomaly; visit or witness two contrasting moments; establish a simple rule; let a choice create a complication; solve it by understanding cause and effect.',
+    'rival-to-friends': 'RIVALRY: introduce two friendly competing goals; show different strengths and funny setbacks; raise the stakes without humiliation; reveal a shared obstacle; finish with cooperation and a fair shared win.',
+    'hidden-world-expedition': 'EXPEDITION: discover a hidden entrance or world; cross three visually distinct locations; solve a practical obstacle in each; uncover the world’s secret; return or settle the journey with a meaningful discovery.',
+    'wild-experiment': 'EXPERIMENT: state a testable question; show the setup and prediction; run two attempts with different outcomes; learn from the unexpected result; improve the design and demonstrate the lesson.',
+    'mythic-fable-quest': 'FABLE QUEST: give the friends a concrete helpful mission; introduce a meaningful choice; meet a helper and a gentle obstacle; make the characters apply a value through action; resolve the quest with an earned lesson.'
+  };
+  const plotGuide = plotGuides[project.plotArchetype] || plotGuides['wild-experiment'];
 
   const outroRule = madeForKids
     ? '22 to 32 words warm, joyful closing celebrating the story and inviting families to watch the next episode on ' + project.brand.channelName + ' (DO NOT mention comments or bell if Made for Kids).'
@@ -51,10 +60,11 @@ CRITICAL VIRAL RETENTION, CONVERSION & YPP ORIGINALITY RULES:
 1. 5-SECOND COLD-OPEN HOOK (introNarration): NEVER say "Welcome to our channel!" Keep introNarration ultra-snappy (10 to 15 words ONLY!) starting IN MEDIAS RES with an instant hilarious shock or curiosity question (e.g. "[NARRATOR] Wait—did ${leadName} just turn a snowman into a giant bowling ball?!").
 2. MULTI-CHARACTER VOICE ACTING: Every single story scene MUST include lively back-and-forth dialogue using exact speaker tags [NARRATOR], [LEAD], and [SIDE] (2 to 3 speaker turns per scene) so the cartoon feels genuinely alive with real character banter!
 3. AUDIENCE-SAFE STORY FLOW: Never interrupt the story with requests to like, subscribe, comment, ring a bell, or perform other engagement actions. For Made for Kids episodes, keep every scene focused on the characters, story, humor, and a satisfying resolution.
-4. ONE SINGLE CONTINUOUS STORY ARC: Scene 1 -> Escalating Funny Chaos -> Surprising Plot Twist -> Peak Interactive Challenge -> Clever Teamwork Climax -> Satisfying Punchline Ending.
-5. 100% UNIQUE CHAPTER TITLES: Every chapterTitle must be specific to THIS exact story's plot beats — never generic filler titles.
-6. HIGH-CTR MOBILE TITLE & THUMBNAIL VISUAL: Make "viralTitle" punchy, emotional, curiosity-driven, and under 65 characters. Make "thumbnailVisual" an EXTREME DRAMATIC CLOSE-UP of the characters with giant wide-eyed shocked/laughing expressions reacting to the oversized absurd story object (e.g. giant melting pizza, runaway bowling snowman, giant rainbow bubble) so people MUST click!
-7. NATURAL SPOKEN ENGLISH: Warm, funny, expressive, zero robotic repetition, zero ALL-CAPS spam in dialogue.
+4. ARCHETYPE-LED STORY ARC: Follow this selected structure rather than reusing a generic chaos formula: ${plotGuide} Make each scene advance a new cause, clue, decision, discovery, or consequence. Do not insert audience-interaction challenges.
+5. SCENE-TO-SCENE PROGRESSION: Give every scene a distinct dramatic job and a new visual event. Avoid repeating the same gag, obstacle, reaction, or solution in adjacent scenes. The twist must be foreshadowed by earlier evidence and the ending must resolve the episode’s specific central problem.
+6. 100% UNIQUE CHAPTER TITLES: Every chapterTitle must be specific to THIS exact story's plot beats — never generic filler titles.
+7. HIGH-CTR MOBILE TITLE & THUMBNAIL VISUAL: Make "viralTitle" punchy, emotional, curiosity-driven, and under 65 characters. Make "thumbnailVisual" an EXTREME DRAMATIC CLOSE-UP of the characters with giant wide-eyed shocked/laughing expressions reacting to the oversized absurd story object (e.g. giant melting pizza, runaway bowling snowman, giant rainbow bubble) so people MUST click!
+8. NATURAL SPOKEN ENGLISH: Warm, funny, expressive, zero robotic repetition, zero ALL-CAPS spam in dialogue.
 
 Return ONLY valid JSON matching this exact shape:
 {
