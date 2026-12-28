@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798500392424",
+      "createdAt": "2026-12-28T23:26:32.424Z",
+      "topicId": "procedural-2761598521-107",
+      "title": "The Cloud Whale’s Musical Staircase Adventure",
+      "niche": "cozy-mystery",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "rival-to-friends",
+      "leadCharacter": "kiki-bunny",
+      "sideCharacter": "ollie-octopus",
+      "musicMood": "retro-swing",
+      "musicSeed": 2761598521,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 79.72,
+      "youtubeVideoId": "FhUQg90cOD4",
+      "youtubeUrl": "https://www.youtube.com/watch?v=FhUQg90cOD4",
+      "shortYoutubeVideoId": "QYY2ePnlwQw",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=QYY2ePnlwQw"
+    },
+    {
       "id": "cloud_1798308687624",
       "createdAt": "2026-12-26T18:11:27.624Z",
       "topicId": "kids-giant-kite-ride",
