@@ -282,7 +282,7 @@ async function main() {
   // Write nice summary for GitHub Actions dashboard
   if (process.env.GITHUB_STEP_SUMMARY) {
     const summaryMd = [
-      `## 🎬 ToonForge Daily Cartoon + Viral Short Published!`,
+      `## 🎬 ToonForge Daily Cartoon Production Report`,
       `- **Channel:** ${channelName}`,
       `- **Title:** ${project.seo.title}`,
       `- **Script Engine:** ${scriptSource}`,

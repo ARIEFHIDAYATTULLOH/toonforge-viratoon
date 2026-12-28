@@ -23,6 +23,8 @@ jobs:
         run: npx tsc --noEmit --strict --noImplicitAny false
       - name: Build frontend and shared engine
         run: npm run build
+      - name: Smoke-test cloud daily generation (offline dry-run)
+        run: node server/run-cloud-daily.js --dry-run
       - name: Validate backend JavaScript syntax
         run: |
           for file in server/*.js scripts/*.mjs; do
