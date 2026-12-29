@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798577123762",
+      "createdAt": "2026-12-29T20:45:23.762Z",
+      "topicId": "procedural-3743982415-27",
+      "title": "The floating garden: the wind starts painting invisible pictures! A Quest to return a runaway constellation",
+      "niche": "bedtime-adventure",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "hidden-world-expedition",
+      "leadCharacter": "milo-fox",
+      "sideCharacter": "ollie-octopus",
+      "musicMood": "cozy-adventure",
+      "musicSeed": 3743982415,
+      "scriptSource": "Offline Multi-Plot Engine (AI JSON fallback)",
+      "sizeMb": 11.36,
+      "youtubeVideoId": "6EMqn1cygoI",
+      "youtubeUrl": "https://www.youtube.com/watch?v=6EMqn1cygoI",
+      "shortYoutubeVideoId": "c-enAuzV9zI",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=c-enAuzV9zI"
+    },
+    {
       "id": "cloud_1798500392424",
       "createdAt": "2026-12-28T23:26:32.424Z",
       "topicId": "procedural-2761598521-107",
