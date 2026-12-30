@@ -447,15 +447,33 @@ export async function renderRigged3DCartoonMaster({
   ].join('\n');
   fs.writeFileSync(path.join(renderDir, 'youtube-metadata.txt'), txt, 'utf-8');
 
-  // 2. Hybrid High-CTR Thumbnail via Cloudflare FLUX 3D Pixar AI (1 image = 2s, $0!)
-  onProgress?.({ stage: 'thumbnail', percent: 31, message: 'Generating high-CTR 3D Pixar AI thumbnail...' });
+  // 2. Hybrid Bright High-CTR Thumbnail via Cloudflare FLUX 3D Pixar AI (1 image = 2s, $0!)
+  onProgress?.({ stage: 'thumbnail', percent: 31, message: 'Generating bright text-free 3D animated thumbnail...' });
   let aiThumbImgPath = null;
   if (cfAccountId || hfToken) {
     try {
+      const leadId = project.scenes?.[1]?.leadCharacter || 'kiki-bunny';
+      const sideId = project.scenes?.[1]?.sideCharacter || '';
+      const bgId = project.scenes?.[1]?.background || 'sunny-meadow-park';
+      const charLabels = {
+        'kiki-bunny': 'cute fluffy white bunny wearing blue overalls and round glasses',
+        'ollie-octopus': 'cute glossy purple baby octopus with big sparkling eyes',
+        'milo-fox': 'cute fluffy orange baby fox in a teal vest',
+        'pip-robot': 'cute round teal baby robot with glowing cyan eyes',
+        'bram-bear': 'cute fluffy brown teddy bear in a tiny blue cap',
+        'zuzu-cat': 'cute sleek navy cartoon kitten with bright orange collar',
+        'luna-owl': 'cute round lavender baby owl with huge golden eyes',
+        'sprout-prof': 'cute cartoon kid with leafy green hair and round glasses'
+      };
+      const castDesc = [charLabels[leadId], sideId && sideId !== leadId ? charLabels[sideId] : '']
+        .filter(Boolean)
+        .join(' and ');
+      const worldDesc = bgId.replace(/-/g, ' ');
       const thumbVisual =
         project.thumbnailVisual ||
-        `extreme close-up of cute 3D Pixar animated animal friends with giant wide-eyed shocked laughing expressions reacting to ${project.title}`;
-      const thumbPrompt = `Extreme dramatic YouTube thumbnail 3D Pixar Disney movie poster frame: ${thumbVisual}, ultra-vibrant colors, dramatic cinematic rim lighting, shallow depth of field, NO TEXT, NO WORDS, NO WATERMARK`;
+        `close-up of ${castDesc} with huge expressive laughing and surprised eyes in a bright ${worldDesc} reacting to ${project.title}`;
+      // Avoid words like "YouTube thumbnail" or "movie poster" because FLUX/SDXL often bake garbled text when prompted with them.
+      const thumbPrompt = `Bright sunlit colorful 3D animated children's cartoon still frame: ${thumbVisual}, featuring ${castDesc}, joyful vibrant daylight palette, crisp soft lighting, clean uncluttered background, smooth charming stylized 3D characters, completely blank clean image with zero text, zero letters, zero words, zero logos, zero watermarks, zero captions`;
       aiThumbImgPath = await generatePixarThumbnailImage({
         prompt: thumbPrompt,
         seed: (project.musicSeed || 777) + 99,

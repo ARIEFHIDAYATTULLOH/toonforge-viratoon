@@ -74,7 +74,7 @@ export class Studio3DRenderer {
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = 1.24;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
@@ -84,11 +84,11 @@ export class Studio3DRenderer {
       120
     );
 
-    // Warm 3-Point Pixar Lighting Setup!
-    const hemi = new THREE.HemisphereLight(0xfffbeb, 0x38bdf8, 0.95);
+    // Bright Warm 3-Point Stylized Cartoon Lighting Setup!
+    const hemi = new THREE.HemisphereLight(0xfffdf2, 0x86efac, 1.12);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff7ed, 1.55);
+    const sun = new THREE.DirectionalLight(0xfff7e6, 1.82);
     sun.position.set(8, 15, 10);
     sun.castShadow = true;
     sun.shadow.mapSize.width = 1024;
@@ -102,9 +102,13 @@ export class Studio3DRenderer {
     sun.shadow.bias = -0.001;
     this.scene.add(sun);
 
-    const rim = new THREE.DirectionalLight(0x93c5fd, 0.55);
+    const rim = new THREE.DirectionalLight(0xbae6fd, 0.78);
     rim.position.set(-9, 7, -8);
     this.scene.add(rim);
+
+    const fill = new THREE.DirectionalLight(0xfef08a, 0.34);
+    fill.position.set(-6, 3, 9);
+    this.scene.add(fill);
 
     // Build timeline
     let cursor = 0;

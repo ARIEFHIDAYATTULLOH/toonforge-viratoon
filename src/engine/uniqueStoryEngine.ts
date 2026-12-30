@@ -1160,7 +1160,15 @@ function createProceduralTopics(rng: () => number, usedTitles: Set<string>, seed
     const phenomenon = phenomena[Math.floor(rng() * phenomena.length)];
     const mission = missions[Math.floor(rng() * missions.length)];
     const twist = twists[Math.floor(rng() * twists.length)];
-    const title = `The ${setting.replace(/^the /, '')}: ${phenomenon}! A Quest to ${mission}`;
+    const shortSetting = setting.replace(/^(the|a|an)\s+/i, '').replace(/\b\w/g, (c) => c.toUpperCase());
+    const shortMission = mission.replace(/\b\w/g, (c) => c.toUpperCase());
+    const titleTemplates = [
+      `Secret of the ${shortSetting}!`,
+      `${shortMission} at the ${shortSetting}!`,
+      `The ${shortSetting} Surprise!`,
+      `Mystery of the ${shortSetting}!`
+    ];
+    const title = titleTemplates[i % titleTemplates.length];
     const normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     if (used.has(normalized) || topics.some((item) => item.title.toLowerCase() === title.toLowerCase())) continue;
     topics.push({

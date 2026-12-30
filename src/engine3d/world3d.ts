@@ -57,23 +57,54 @@ export function buildWorld3D(
 
   const animatedItems: Array<(t: number) => void> = [];
 
-  // Sky color & atmospheric Pixar depth fog
-  const bgThemes: Record<string, { sky: number; fog: number; ground: number; accent: number }> = {
-    'sunny-meadow-park': { sky: 0x7dd3fc, fog: 0xbae6fd, ground: 0x4ade80, accent: 0x22c55e },
-    'winter-snow': { sky: 0x93c5fd, fog: 0xe0f2fe, ground: 0xf1f5f9, accent: 0x38bdf8 },
-    'deep-ocean': { sky: 0x0284c7, fog: 0x0ea5e9, ground: 0xfde68a, accent: 0x06b6d4 },
-    'pastel-kitchen': { sky: 0xfef3c7, fog: 0xfffbeb, ground: 0xfed7aa, accent: 0xfb923c },
-    'cloud-kingdom': { sky: 0x60a5fa, fog: 0xdbeafe, ground: 0xf8fafc, accent: 0xf472b6 },
-    'enchanted-forest': { sky: 0x38bdf8, fog: 0xa7f3d0, ground: 0x34d399, accent: 0xa855f7 },
-    'desert-ruins': { sky: 0x38bdf8, fog: 0xfde68a, ground: 0xfbbf24, accent: 0xf97316 }
+  // Sky color & atmospheric Pixar depth fog + smooth vertical gradient sky dome
+  const bgThemes: Record<string, { sky: number; horizon: number; fog: number; ground: number; accent: number }> = {
+    'sunny-meadow-park': { sky: 0x38bdf8, horizon: 0xe0f2fe, fog: 0xdff4ff, ground: 0x4ade80, accent: 0x16a34a },
+    'winter-snow': { sky: 0x60a5fa, horizon: 0xf0f9ff, fog: 0xe0f2fe, ground: 0xf8fafc, accent: 0x38bdf8 },
+    'deep-ocean': { sky: 0x0284c7, horizon: 0x67e8f9, fog: 0x22d3ee, ground: 0xfde68a, accent: 0x06b6d4 },
+    'pastel-kitchen': { sky: 0xfde68a, horizon: 0xfffbeb, fog: 0xfffbeb, ground: 0xfed7aa, accent: 0xfb923c },
+    'cloud-kingdom': { sky: 0x3b82f6, horizon: 0xfce7f3, fog: 0xe0e7ff, ground: 0xf8fafc, accent: 0xf472b6 },
+    'enchanted-forest': { sky: 0x0ea5e9, horizon: 0xd1fae5, fog: 0xa7f3d0, ground: 0x34d399, accent: 0xa855f7 },
+    'desert-ruins': { sky: 0x0ea5e9, horizon: 0xfef3c7, fog: 0xfde68a, ground: 0xfbbf24, accent: 0xf97316 }
   };
   const theme = bgThemes[effectiveBg] || bgThemes['sunny-meadow-park'];
   scene.background = new THREE.Color(theme.sky);
-  scene.fog = new THREE.Fog(theme.fog, 18, 48);
+  scene.fog = new THREE.Fog(theme.fog, 20, 52);
+
+  // Smooth vertical sky gradient dome (virtually zero CPU cost, eliminates flat solid sky!)
+  const skyGeo = new THREE.SphereGeometry(56, 20, 14);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      topColor: { value: new THREE.Color(theme.sky) },
+      bottomColor: { value: new THREE.Color(theme.horizon) }
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 bottomColor;
+      varying vec3 vWorldPos;
+      void main() {
+        float h = clamp(normalize(vWorldPos).y * 1.45, 0.0, 1.0);
+        vec3 col = mix(bottomColor, topColor, pow(h, 0.72));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  group.add(new THREE.Mesh(skyGeo, skyMat));
 
   // Main sunlit ground plane
   const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(42, 48),
+    new THREE.CircleGeometry(44, 48),
     stdMat(theme.ground, 0.85)
   );
   ground.rotation.x = -Math.PI / 2;
@@ -90,12 +121,31 @@ export function buildWorld3D(
           ? 0xdbeafe
           : 0xfde68a;
   const playPath = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.8, 5.2, 0.05, 36),
+    new THREE.CylinderGeometry(4.8, 5.3, 0.05, 36),
     stdMat(stageColor, 0.82)
   );
   playPath.position.y = 0.01;
   playPath.receiveShadow = true;
   group.add(playPath);
+
+  // Soft decorative border dots/flowers around the stage ring for richer foreground depth
+  if (effectiveBg !== 'pastel-kitchen') {
+    const accentPalette =
+      effectiveBg === 'winter-snow'
+        ? [0xbae6fd, 0x38bdf8, 0xffffff]
+        : [0xf472b6, 0xfacc15, 0xfb7185, 0xc084fc, 0xffffff];
+    for (let f = 0; f < 16; f++) {
+      const ang = (f / 16) * Math.PI * 2;
+      const r = 5.6 + (f % 3) * 0.45;
+      if (Math.sin(ang) > 0.72) continue; // Keep camera sightline clear
+      const bloom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16 + (f % 2) * 0.05, 8, 8),
+        stdMat(accentPalette[f % accentPalette.length], 0.55)
+      );
+      bloom.position.set(Math.cos(ang) * r, 0.14, Math.sin(ang) * r);
+      group.add(bloom);
+    }
+  }
 
   // Soft Rolling Background Hills strictly in the BACK backdrop (z < -10) so no hill EVER blocks the camera!
   if (effectiveBg !== 'pastel-kitchen') {
@@ -105,20 +155,33 @@ export function buildWorld3D(
         new THREE.SphereGeometry(6.5 + (i % 3) * 2.2, 22, 16),
         stdMat(i % 2 === 0 ? theme.ground : theme.accent, 0.88)
       );
-      hill.scale.set(1.5, 0.42, 1.2);
-      hill.position.set(Math.cos(ang) * 20, -0.9, Math.sin(ang) * 18 - 6);
+      hill.scale.set(1.5, 0.46, 1.2);
+      hill.position.set(Math.cos(ang) * 20, -0.8, Math.sin(ang) * 18 - 6);
       hill.receiveShadow = true;
       group.add(hill);
     }
   }
 
-  // Glowing Sun / Underwater Light Orb
+  // Glowing Sun / Underwater Light Orb + Soft Halo
   const sun = new THREE.Mesh(
     new THREE.SphereGeometry(2.3, 20, 20),
-    new THREE.MeshBasicMaterial({ color: effectiveBg === 'deep-ocean' ? 0xe0f2fe : 0xfef08a })
+    new THREE.MeshBasicMaterial({ color: effectiveBg === 'deep-ocean' ? 0xe0f2fe : 0xfef08a, fog: false })
   );
   sun.position.set(12, 14, -24);
   group.add(sun);
+
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(4.2, 18, 18),
+    new THREE.MeshBasicMaterial({
+      color: effectiveBg === 'deep-ocean' ? 0xbae6fd : 0xfef9c3,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      fog: false
+    })
+  );
+  halo.position.copy(sun.position);
+  group.add(halo);
 
   // Fluffy Drifting 3D Pixar Clouds (for sky worlds)
   if (effectiveBg !== 'deep-ocean' && effectiveBg !== 'pastel-kitchen') {
