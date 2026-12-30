@@ -660,13 +660,22 @@ export const STORY_TEMPLATES: StoryTemplate[] = [
 
 export function calibrateToExactDuration(scenes: Scene[], targetSeconds = 300): Scene[] {
   if (scenes.length === 0) return scenes;
-  const intro = scenes.find((s) => s.type === 'intro');
-  const outro = scenes.find((s) => s.type === 'outro');
+  const intros = scenes.filter((s) => s.type === 'intro');
+  const outros = scenes.filter((s) => s.type === 'outro');
   const storyScenes = scenes.filter((s) => s.type === 'story');
 
-  const introDur = intro ? Math.max(8, Math.min(18, Math.round(intro.duration))) : 0;
-  const outroDur = outro ? Math.max(15, Math.min(25, Math.round(outro.duration))) : 0;
-  const remaining = Math.max(30, targetSeconds - introDur - outroDur);
+  const introDurs = new Map<string, number>();
+  intros.forEach((s) => {
+    introDurs.set(s.id, Math.max(4, Math.min(18, Math.round(s.duration))));
+  });
+  const outroDurs = new Map<string, number>();
+  outros.forEach((s) => {
+    outroDurs.set(s.id, Math.max(12, Math.min(25, Math.round(s.duration))));
+  });
+
+  const totalIntroDur = Array.from(introDurs.values()).reduce((a, b) => a + b, 0);
+  const totalOutroDur = Array.from(outroDurs.values()).reduce((a, b) => a + b, 0);
+  const remaining = Math.max(30, targetSeconds - totalIntroDur - totalOutroDur);
 
   const rawStoryTotal = storyScenes.reduce((acc, s) => acc + Math.max(5, s.duration), 0);
   let assigned = 0;
@@ -681,8 +690,8 @@ export function calibrateToExactDuration(scenes: Scene[], targetSeconds = 300): 
   });
 
   return scenes.map((s) => {
-    if (s.type === 'intro') return { ...s, duration: introDur };
-    if (s.type === 'outro') return { ...s, duration: outroDur };
+    if (s.type === 'intro') return { ...s, duration: introDurs.get(s.id) ?? 6 };
+    if (s.type === 'outro') return { ...s, duration: outroDurs.get(s.id) ?? 18 };
     return scaledStory.find((x) => x.id === s.id) || s;
   });
 }

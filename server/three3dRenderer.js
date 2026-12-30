@@ -447,10 +447,18 @@ export async function renderRigged3DCartoonMaster({
   ].join('\n');
   fs.writeFileSync(path.join(renderDir, 'youtube-metadata.txt'), txt, 'utf-8');
 
-  // 2. Hybrid Bright High-CTR Thumbnail via Cloudflare FLUX 3D Pixar AI (1 image = 2s, $0!)
-  onProgress?.({ stage: 'thumbnail', percent: 31, message: 'Generating bright text-free 3D animated thumbnail...' });
+  // 2. Hybrid Bright High-CTR Thumbnail via Cloudflare FLUX 3D Pixar AI (or 100%-consistent 3D frame when THUMBNAIL_MODE=3d-frame)
+  const thumbnailMode = (process.env.THUMBNAIL_MODE || 'ai-hybrid').toLowerCase();
+  onProgress?.({
+    stage: 'thumbnail',
+    percent: 31,
+    message:
+      thumbnailMode === '3d-frame'
+        ? 'Using real 3D episode frame as thumbnail for 100% visual consistency...'
+        : 'Generating bright text-free 3D animated thumbnail...'
+  });
   let aiThumbImgPath = null;
-  if (cfAccountId || hfToken) {
+  if (thumbnailMode !== '3d-frame' && (cfAccountId || hfToken)) {
     try {
       const leadId = project.scenes?.[1]?.leadCharacter || 'kiki-bunny';
       const sideId = project.scenes?.[1]?.sideCharacter || '';

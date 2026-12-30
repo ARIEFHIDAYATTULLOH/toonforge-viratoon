@@ -34,6 +34,13 @@ on:
         options:
           - 720p
           - 1080p
+      thumbnail_mode:
+        description: 'Thumbnail style (3d-frame matches video 100%; ai-hybrid uses bright text-free FLUX art)'
+        type: choice
+        default: 'ai-hybrid'
+        options:
+          - ai-hybrid
+          - 3d-frame
 
 permissions:
   contents: write
@@ -87,6 +94,7 @@ jobs:
           # ViraToon is positioned as children's cartoons. Change this repository variable only when the actual content is genuinely general-audience.
           AUDIENCE_MODE: ${{ vars.AUDIENCE_MODE || 'made-for-kids' }}
           AUTO_UPLOAD_SHORT: ${{ vars.AUTO_UPLOAD_SHORT || 'true' }}
+          THUMBNAIL_MODE: ${{ github.event.inputs.thumbnail_mode || vars.THUMBNAIL_MODE || 'ai-hybrid' }}
           RENDER_ENGINE: 'rigged-3d-hybrid'
         run: node server/run-cloud-daily.js
 

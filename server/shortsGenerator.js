@@ -124,7 +124,22 @@ export function sliceSubtitlesForShort(masterSrtPath, outShortSrtPath, outShortA
     const ne = Math.min(clipDuration, e - startSec);
     if (ne - ns < 0.25) continue;
 
-    const text = lines.slice(2).join(' ').replace(/\s+/g, ' ').trim();
+    let text = lines.slice(2).join(' ').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    // If this caption starts within the final 1.2s of the Short or extends significantly past the end,
+    // trim at a sentence boundary or drop dangling short fragment words so Shorts captions never feel abruptly cut off.
+    if (e > endSec + 0.35 && ne - ns < 2.2) {
+      const sentenceEnd = text.search(/[.!?](?:\s|$)/);
+      if (sentenceEnd >= 0) {
+        text = text.slice(0, sentenceEnd + 1).trim();
+      } else {
+        continue;
+      }
+    }
+    if (s >= startSec - 0.1 && e > endSec + 0.25 && !/[.!?]$/.test(text)) {
+      text = text.replace(/[\s,;:-]+(and|but|or|the|a|an|to|of|in|on|with|for)$/i, '').trim();
+      if (text) text = `${text}...`;
+    }
     if (!text) continue;
     srtOut.push(`${idx}\n${formatSecToSrt(ns)} --> ${formatSecToSrt(ne)}\n${text}\n`);
     const safeAss = text.replace(/[{}]/g, '').replace(/\r?\n/g, ' ');
