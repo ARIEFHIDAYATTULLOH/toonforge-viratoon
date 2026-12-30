@@ -130,14 +130,22 @@ async function callGeminiFree({ apiKey, model = 'gemini-3.1-flash-lite', prompt 
           break;
         }
         const data = await res.json();
-        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const candidate = data?.candidates?.[0];
+        const finishReason = candidate?.finishReason || 'UNKNOWN';
+        const parts = candidate?.content?.parts || [];
         const text = parts
           .filter((p) => !p.thought && typeof p.text === 'string')
           .map((p) => p.text)
           .join('\n');
         const json = extractJsonBlock(text);
-        if (json) return { json, usedModel: m };
-        lastErr = new Error(`${m} returned invalid JSON`);
+        if (json && Array.isArray(json.scenes) && json.scenes.length > 0) {
+          return { json, usedModel: m };
+        }
+        const reason = !json
+          ? `invalid JSON (finishReason=${finishReason}, len=${text.length})`
+          : `missing/empty scenes array (finishReason=${finishReason})`;
+        console.warn(`[AIScript] Gemini ${m} skipped: ${reason}`);
+        lastErr = new Error(`${m} ${reason}`);
         break;
       } catch (e) {
         lastErr = e;
@@ -172,7 +180,9 @@ async function callGroqFree({ apiKey, prompt }) {
   const data = await res.json();
   const content = data?.choices?.[0]?.message?.content || '';
   const json = extractJsonBlock(content);
-  if (!json) throw new Error('Groq returned invalid JSON');
+  if (!json || !Array.isArray(json.scenes) || json.scenes.length === 0) {
+    throw new Error('Groq returned invalid JSON or empty scenes');
+  }
   return { json, usedModel: 'llama-3.3-70b-versatile' };
 }
 
