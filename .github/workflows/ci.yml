@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
@@ -25,6 +25,28 @@ jobs:
         run: npm run build
       - name: Smoke-test cloud daily generation (offline dry-run)
         run: node server/run-cloud-daily.js --dry-run
+      - name: Verify all plot archetypes generate full episodes
+        run: |
+          node --input-type=module -e "
+            const eng = await import('./server/dist-engine.mjs');
+            const seen = new Set();
+            for (let seed = 1; seed <= 100 && seen.size < 6; seed++) {
+              const p = eng.generateUniqueDailyProject({
+                seed,
+                usedTopicIds: [],
+                brand: { channelName: 'ViraToon', tagline: '5-Min 3D Comedy', logoDataUrl: null, logoBadgeIcon: 'fox', logoAccentColor: '#FF6B35', logoSize: 1, logoOpacity: 0.94, showSubtitles: true, outroHeadline: 'See You Next Time!', outroSubline: 'New story daily!' }
+              });
+              if (seen.has(p.plotArchetype)) continue;
+              seen.add(p.plotArchetype);
+              const storyCount = p.scenes.filter((s) => s.type === 'story').length;
+              const leakedCode = p.scenes.some((s) => /else if \(archetype|storyBeat\(/.test(s.narration || ''));
+              if (storyCount < 6 || leakedCode) {
+                throw new Error('Invalid scenes for archetype=' + p.plotArchetype + ' storyCount=' + storyCount + ' leakedCode=' + leakedCode);
+              }
+            }
+            if (seen.size < 6) throw new Error('Expected 6 unique archetypes, checked ' + seen.size);
+            console.log('All 6 archetype checks passed');
+          "
       - name: Validate backend JavaScript syntax
         run: |
           for file in server/*.js scripts/*.mjs; do

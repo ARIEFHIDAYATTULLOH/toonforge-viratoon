@@ -120,6 +120,13 @@ async function main() {
   console.log(`[CloudDaily] Script Source: ${scriptSource}`);
   console.log(`[CloudDaily] Scenes: ${project.scenes.length} | Locked Setting: ${project.scenes[1]?.background}`);
 
+  const storySceneCount = project.scenes.filter((s) => s.type === 'story').length;
+  if (durationMode !== 'sample' && storySceneCount < 3) {
+    throw new Error(
+      `Aborting: episode "${project.title}" generated only ${storySceneCount} story scenes (${project.scenes.length} total). Expected at least 3 story scenes for a full episode.`
+    );
+  }
+
   if (dryRun) {
     console.log('[CloudDaily] --dry-run complete! Everything is ready for cloud execution.');
     return;
