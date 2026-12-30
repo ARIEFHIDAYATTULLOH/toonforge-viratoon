@@ -879,11 +879,11 @@ export function renderYouTubeThumbnail(
   if (heroReady && heroAiImage) {
     // Real 3D Pixar CGI Hero Artwork Filling 100% of Full 16:9 Frame (clean & uncluttered for maximum YouTube CTR!)
     ctx.drawImage(heroAiImage, 0, 0, W, H);
-    // Clean bottom-left radial/linear contrast vignette ONLY behind headline so 85% of the dramatic 3D scene shines brightly
-    const scrim = ctx.createLinearGradient(0, H * 0.35, 0, H);
+    // Subtle bottom-left contrast scrim so the bright, colorful 3D scene dominates the thumbnail
+    const scrim = ctx.createLinearGradient(0, H * 0.58, 0, H);
     scrim.addColorStop(0, 'rgba(8, 12, 30, 0)');
-    scrim.addColorStop(0.55, 'rgba(8, 12, 30, 0.38)');
-    scrim.addColorStop(1, 'rgba(8, 12, 30, 0.82)');
+    scrim.addColorStop(0.6, 'rgba(8, 12, 30, 0.24)');
+    scrim.addColorStop(1, 'rgba(8, 12, 30, 0.62)');
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 0, W, H);
   } else {

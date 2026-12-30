@@ -168,26 +168,30 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
     .filter((w) => w.length > 3 && !STOP_WORDS.has(w))
     .slice(0, 6);
 
-  // Rotating High-CTR Mobile-Friendly Titles (stays <= 72 chars so the punchline never truncates on phones!)
-  const seedNum = (project.musicSeed || project.title.length * 13) % 5;
-  const cleanTitle = project.title.trim();
+  // Concise, word-safe High-CTR & Search-Friendly Titles modeled on top-performing 3D kids story channels
+  const seedNum = (project.musicSeed || project.title.length * 13) % 4;
+  const cleanTitle = project.title.trim().replace(/\s+/g, ' ');
+  const trimToWords = (str: string, maxLen: number) => {
+    if (str.length <= maxLen) return str;
+    const sliced = str.slice(0, maxLen);
+    const lastSpace = sliced.lastIndexOf(' ');
+    return (lastSpace > 24 ? sliced.slice(0, lastSpace) : sliced).replace(/[,:;–—-]+$/, '').trim();
+  };
   const ctrSuffixes = [
-    '😂 (3D Animated Short)',
-    '😱 Funny 3D Cartoon!',
-    '🤣 Wait For The Ending!',
-    '✨ 5-Min Animated Comedy',
-    '🔥 Original 3D Cartoon'
+    '😂 | 3D Animated Story',
+    '😱 | Funny 3D Cartoon',
+    '🤣 | 3D Animation Short Film',
+    '✨ | Cute 3D Animal Story'
   ];
   const chosenSuffix = ctrSuffixes[seedNum];
-  const mainTitle =
-    cleanTitle.length > 56
-      ? `${cleanTitle.slice(0, 66)} 😂`
-      : `${cleanTitle} ${chosenSuffix}`;
+  const maxBaseLen = Math.max(24, 88 - chosenSuffix.length);
+  const shortBase = trimToWords(cleanTitle, maxBaseLen);
+  const mainTitle = `${shortBase} ${chosenSuffix}`;
 
   const altTitles = [
-    `${cleanTitle} | Funny 3D Animated Short`,
-    `WAIT FOR THE TWIST! 😱 ${cleanTitle}`,
-    `${cleanTitle} — ${project.brand.channelName} Original Episode`
+    `${shortBase} | Funny 3D Animated Short`,
+    `${shortBase} | 3D Cartoon for Kids`,
+    `${shortBase} — ${project.brand.channelName}`
   ];
 
   const hashtags = [
@@ -201,6 +205,10 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
   const combinedTags = Array.from(
     new Set([
       ...nicheMeta.tags,
+      '3d animated story',
+      '3d animation short film',
+      'funny animal cartoon',
+      'kids cartoon story',
       ...keywordsFromTitle.map((k) => `${k} cartoon`),
       ...keywordsFromTitle.map((k) => `${k} animation`),
       cleanChannelTag,
@@ -226,13 +234,15 @@ export function generateYouTubeSEO(project: VideoProject): YouTubeMetadata {
   // Audience classification must reflect the actual intended audience. Never infer "not made for kids" to chase engagement or ad rates.
   const madeForKids = true;
 
+  const totalSeconds = timeline.length > 0 ? timeline[timeline.length - 1].endTime : 300;
+  const formattedTotal = formatTimestamp(totalSeconds);
   const closingMessage = `✨ Thanks for joining this adventure with ${project.brand.channelName}. Enjoy more original animated stories together!`;
 
   const description = `${nicheMeta.hookLine}
 
-In today's original 5-minute animated comedy from ${project.brand.channelName} ("${project.title}"), ${project.subtitle || 'two chaotic best friends turn a simple plan into an unforgettable animated adventure.'}
+In today's original animated story from ${project.brand.channelName} ("${shortBase}"), ${project.subtitle || 'two playful best friends turn a simple plan into an unforgettable 3D adventure.'}
 
-⏱️ Full 5:00 Original Episode | 🌍 English Multi-Voice Comedy + Full Subtitles
+⏱️ Runtime: ${formattedTotal} | 🌍 English Multi-Voice Comedy + Full Subtitles
 
 📑 CHAPTERS:
 ${chaptersText}
@@ -241,11 +251,15 @@ ${closingMessage}
 
 ${hashtags.join(' ')}`;
 
-  const shortWords = cleanTitle.replace(/[^a-zA-Z0-9\s!?'-]/g, '').split(/\s+/).filter(Boolean);
+  // Derive thumbnail headline from the FIRST core subject words so it always matches the visible title
+  const headWords = shortBase
+    .replace(/[^a-zA-Z0-9\s!?'-]/g, '')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !['the', 'and', 'for', 'with', 'from', 'into', 'that', 'this', 'case', 'secret'].includes(w.toLowerCase()));
   const thumbHead =
-    shortWords.length <= 3
-      ? shortWords.join(' ').toUpperCase()
-      : shortWords.slice(-3).join(' ').toUpperCase() + '!';
+    headWords.length === 0
+      ? 'BIG ADVENTURE!'
+      : headWords.slice(0, 3).join(' ').toUpperCase() + (/[!?]$/.test(headWords[Math.min(2, headWords.length - 1)]) ? '' : '!');
 
   return {
     title: mainTitle.slice(0, 96),
@@ -261,6 +275,6 @@ ${hashtags.join(' ')}`;
     // Comments are disabled on Made for Kids videos; do not generate a pinned-comment prompt.
     pinnedComment: '',
     thumbnailHeadline: thumbHead,
-    thumbnailSubtext: 'NEW 5-MIN 3D EPISODE'
+    thumbnailSubtext: 'NEW 3D STORY'
   };
 }
