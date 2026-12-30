@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798594968988",
+      "createdAt": "2026-12-30T01:42:48.988Z",
+      "topicId": "procedural-4138119993-26",
+      "title": "Bram and Zuzu’s Gravity-Defying Museum Heist!",
+      "niche": "bedtime-adventure",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "rival-to-friends",
+      "leadCharacter": "bram-bear",
+      "sideCharacter": "zuzu-cat",
+      "musicMood": "lofi-cartoon",
+      "musicSeed": 4138119993,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 76.23,
+      "youtubeVideoId": "plF6Mt7y_Ag",
+      "youtubeUrl": "https://www.youtube.com/watch?v=plF6Mt7y_Ag",
+      "shortYoutubeVideoId": "v44rb8IHspE",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=v44rb8IHspE"
+    },
+    {
       "id": "cloud_1798577123762",
       "createdAt": "2026-12-29T20:45:23.762Z",
       "topicId": "procedural-3743982415-27",
