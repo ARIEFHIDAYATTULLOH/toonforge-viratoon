@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798661991519",
+      "createdAt": "2026-12-30T20:19:51.519Z",
+      "topicId": "procedural-3252402544-85",
+      "title": "Stop the World’s Quietest Parade Before It Crushes the Park!",
+      "niche": "bedtime-adventure",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "mythic-fable-quest",
+      "leadCharacter": "milo-fox",
+      "sideCharacter": "ollie-octopus",
+      "musicMood": "cozy-adventure",
+      "musicSeed": 3252402544,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 73.59,
+      "youtubeVideoId": "aPaDto68Cm8",
+      "youtubeUrl": "https://www.youtube.com/watch?v=aPaDto68Cm8",
+      "shortYoutubeVideoId": "KaI5Db_z00g",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=KaI5Db_z00g"
+    },
+    {
       "id": "cloud_1798594968988",
       "createdAt": "2026-12-30T01:42:48.988Z",
       "topicId": "procedural-4138119993-26",
