@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798749894833",
+      "createdAt": "2026-12-31T20:44:54.833Z",
+      "topicId": "kids-carrot-bandit",
+      "title": "Where Did The Giant Birthday Cake Go?",
+      "niche": "cozy-mystery",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "mystery-whodunit",
+      "leadCharacter": "kiki-bunny",
+      "sideCharacter": "milo-fox",
+      "musicMood": "whimsical-marimba",
+      "musicSeed": 3304360108,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 59.12,
+      "youtubeVideoId": "VU6BM9xgpSg",
+      "youtubeUrl": "https://www.youtube.com/watch?v=VU6BM9xgpSg",
+      "shortYoutubeVideoId": "F8w51o5F820",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=F8w51o5F820"
+    },
+    {
       "id": "cloud_1798661991519",
       "createdAt": "2026-12-30T20:19:51.519Z",
       "topicId": "procedural-3252402544-85",
