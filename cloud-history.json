@@ -1,6 +1,25 @@
 {
   "entries": [
     {
+      "id": "cloud_1798837010467",
+      "createdAt": "2027-01-01T20:56:50.467Z",
+      "topicId": "procedural-3794699190-53",
+      "title": "The Runaway Star At The Magnetic Playground!",
+      "niche": "science-fable",
+      "artStyle": "pixar-3d-glossy",
+      "plotArchetype": "time-travel-discovery",
+      "leadCharacter": "bram-bear",
+      "sideCharacter": "zuzu-cat",
+      "musicMood": "cozy-adventure",
+      "musicSeed": 3794699190,
+      "scriptSource": "Gemini Free AI (gemini-3.1-flash-lite)",
+      "sizeMb": 77.09,
+      "youtubeVideoId": "aRjyahRibY8",
+      "youtubeUrl": "https://www.youtube.com/watch?v=aRjyahRibY8",
+      "shortYoutubeVideoId": "Ku1Mp8KuPF8",
+      "shortYoutubeUrl": "https://www.youtube.com/watch?v=Ku1Mp8KuPF8"
+    },
+    {
       "id": "cloud_1798749894833",
       "createdAt": "2026-12-31T20:44:54.833Z",
       "topicId": "kids-carrot-bandit",
